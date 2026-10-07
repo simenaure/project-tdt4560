@@ -1,0 +1,4 @@
+scenario,utsatte_lenker,utsatt_km,boliger_lengre_tid,boliger_avskaaret,median_okning_min
+skred_100,35,18.0,334,534,13.1
+skred_1000,237,59.1,300,1525,10.8
+skred_5000,430,90.6,263,1690,13.1
