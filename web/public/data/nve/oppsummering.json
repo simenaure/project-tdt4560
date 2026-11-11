@@ -1,0 +1,124 @@
+{
+  "omrade": "Troms",
+  "scenarier": [
+    {
+      "id": "skred_100",
+      "navn": "1/100 år",
+      "utsatte_lenker": 364,
+      "utsatt_km": 82.6,
+      "boliger_totalt": 56305,
+      "boliger_lengre_tid": 5393,
+      "boliger_avskaaret": 12302,
+      "median_okning_min": 10.6
+    },
+    {
+      "id": "skred_1000",
+      "navn": "1/1000 år",
+      "utsatte_lenker": 1830,
+      "utsatt_km": 264.2,
+      "boliger_totalt": 56305,
+      "boliger_lengre_tid": 5975,
+      "boliger_avskaaret": 13544,
+      "median_okning_min": 6.9
+    },
+    {
+      "id": "skred_5000",
+      "navn": "1/5000 år",
+      "utsatte_lenker": 3868,
+      "utsatt_km": 412.1,
+      "boliger_totalt": 56305,
+      "boliger_lengre_tid": 12367,
+      "boliger_avskaaret": 14301,
+      "median_okning_min": 149.3
+    }
+  ],
+  "maks_rammet": 11407,
+  "bbox": [
+    [
+      15.6654,
+      68.416
+    ],
+    [
+      22.2124,
+      70.3166
+    ]
+  ],
+  "maal": {
+    "sykehus": {
+      "navn": "Sykehus",
+      "mal_fil": "mal.geojson",
+      "boliger_fil": "boliger_{scenario}.geojson",
+      "veger_fil": "veger_{scenario}.geojson",
+      "scenarier": [
+        {
+          "id": "skred_100",
+          "navn": "1/100 år",
+          "utsatte_lenker": 364,
+          "utsatt_km": 82.6,
+          "boliger_totalt": 56305,
+          "boliger_lengre_tid": 5393,
+          "boliger_avskaaret": 12302,
+          "median_okning_min": 10.6
+        },
+        {
+          "id": "skred_1000",
+          "navn": "1/1000 år",
+          "utsatte_lenker": 1830,
+          "utsatt_km": 264.2,
+          "boliger_totalt": 56305,
+          "boliger_lengre_tid": 5975,
+          "boliger_avskaaret": 13544,
+          "median_okning_min": 6.9
+        },
+        {
+          "id": "skred_5000",
+          "navn": "1/5000 år",
+          "utsatte_lenker": 3868,
+          "utsatt_km": 412.1,
+          "boliger_totalt": 56305,
+          "boliger_lengre_tid": 12367,
+          "boliger_avskaaret": 14301,
+          "median_okning_min": 149.3
+        }
+      ]
+    },
+    "legevakt": {
+      "navn": "Legevakt",
+      "mal_fil": "mal_legevakt.geojson",
+      "boliger_fil": "boliger_{scenario}_legevakt.geojson",
+      "veger_fil": "veger_{scenario}_legevakt.geojson",
+      "scenarier": [
+        {
+          "id": "skred_100",
+          "navn": "1/100 år",
+          "utsatte_lenker": 364,
+          "utsatt_km": 82.6,
+          "boliger_totalt": 56305,
+          "boliger_lengre_tid": 2925,
+          "boliger_avskaaret": 4753,
+          "median_okning_min": 28.6
+        },
+        {
+          "id": "skred_1000",
+          "navn": "1/1000 år",
+          "utsatte_lenker": 1830,
+          "utsatt_km": 264.2,
+          "boliger_totalt": 56305,
+          "boliger_lengre_tid": 2988,
+          "boliger_avskaaret": 8582,
+          "median_okning_min": 15.8
+        },
+        {
+          "id": "skred_5000",
+          "navn": "1/5000 år",
+          "utsatte_lenker": 3868,
+          "utsatt_km": 412.1,
+          "boliger_totalt": 56305,
+          "boliger_lengre_tid": 7459,
+          "boliger_avskaaret": 9621,
+          "median_okning_min": 32.6
+        }
+      ]
+    }
+  }
+}
