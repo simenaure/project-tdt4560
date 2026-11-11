@@ -7,14 +7,13 @@ som BUFFER: vegene deres brukes, slik at en bolig nær fylkesgrensen kan kjøre 
 et sykehus på andre siden. Resultatene beregnes bare for boliger i Troms.
 
 Mappestruktur (alle filer i en mappe leses og slås sammen):
-  data/nvdb/        NVDB Vegnett, én eller flere filer (.gml / .gpkg)
-  data/fkb/         FKB-Bygning, én eller flere filer (.gml / .gpkg)
-  data/kommuner/    (anbefalt) kommunegrenser fra Kartverket (.gml) – gir
-                    sikrest kobling av boliger til kommune
+  data/nvdb/        NVDB Vegnett, (gml filer)
+  data/fkb/         FKB-Bygning, (gml filer) 
+  data/kommuner/    kommunegrenser fra Kartverket (.gml) 
 
 Mål (velges på kommandolinja):
   python3 src/bygg_nettverk.py sykehus     (standard) -> results/troms_analyse.gpkg
-      Sykehus finnes automatisk i FKB-Bygning (bygningstype 711-719), se lag_sykehus.
+      Sykehus finnes automatisk i FKB-Bygning (bygningstype 711-719)
   python3 src/bygg_nettverk.py legevakt               -> results/troms_legevakt_analyse.gpkg
       Legevaktene leses fra en håndlaget CSV (se LEGEVAKT_CSV), fordi FKB ikke har egen
       bygningstype for legevakt.
@@ -22,6 +21,7 @@ Mål (velges på kommandolinja):
 Lager: results/<PREFIKS>_analyse.gpkg  (lag: vegnett, boliger, mal)
 """
 
+#imports 
 import sys
 import time
 from pathlib import Path
@@ -36,32 +36,34 @@ import shapely
 from shapely.geometry import LineString
 from shapely.ops import substring
 
-# =========================================================================
-# INNSTILLINGER
-# =========================================================================
+
+#folder paths 
+
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
 NVDB_MAPPE = DATA / "nvdb"
 FKB_MAPPE = DATA / "fkb"
 KOMMUNE_MAPPE = DATA / "kommuner"
 RES = ROOT / "results"
-OMRADE = "troms"          # prefiks på alle resultatfiler
+OMRADE = "troms"        
 
-# Hva boligene måler avstand til: "sykehus" (FKB-bygninger) eller "legevakt" (liste i CSV)
+# distance from recedential homes til either hospitals or legevakt
+
 MAAL = sys.argv[1].lower() if len(sys.argv) > 1 else "sykehus"
 if MAAL not in ("sykehus", "legevakt"):
     sys.exit("Bruk:  python3 src/bygg_nettverk.py [sykehus|legevakt]")
-PREFIKS = OMRADE if MAAL == "sykehus" else f"{OMRADE}_legevakt"   # sykehus beholder gamle filnavn
+PREFIKS = OMRADE if MAAL == "sykehus" else f"{OMRADE}_legevakt"  
 
-# Legevakt: håndlaget CSV, én rad per legevakt:  navn;dekker;bygningsnummer;lat;lon
-# (kolonnen 'type' er valgfri; er den med, brukes bare rader med type = legevakt).
-# Posisjon hentes fra FKB-bygget med bygningsnummeret; uten nummer brukes lat/lon (WGS84).
-# Finn bygningsnummer med src/finn_legevakt_bygg.py.
+# Legevakt: CSV file, one row for each object. The columns are name, cover, building number, lat, lon
+
+# Position is from FKB-bygg with building number, if number not exist lat/lon are used
+
+# Builing numbers can be found running the script examine_fkb 
+
 LEGEVAKT_CSV = DATA / "building" / "maal.csv"
-CRS = 25833               # EUREF89 UTM 33 (Finnmark-data i UTM 35 regnes om automatisk)
+CRS = 25833               # EUREF89 UTM 33 (Finnmark-data in UTM 35 calculated to UTM 33)
 
-# Boliger i kommuner med disse fylkesnumrene analyseres (55 = Troms).
-# Nabokommunene er bare buffer.
+#Residential homes in municipalities in Troms (55 = Troms) 
 ANALYSE_FYLKER = ("55",)
 
 BILVEG_TYPER = ["bilveg", "kanalveg", "rkj"]
@@ -69,20 +71,16 @@ FERJE_TYPER = ["bilferje"]
 DETALJNIVA = ["VTKB", "KB"]
 
 FERJE_FART_KMH = 20       # ca. 11 knop
-FERJE_VENTETID_MIN = 15   # gjennomsnittlig ventetid ved kai (halve avgangsintervallet)
+FERJE_VENTETID_MIN = 15   # average waiting time at the quay (half the departure interval)
 
-BOLIG_TYPER = (111, 159)  # helårsboliger
+BOLIG_TYPER = (111, 159)  
 
-# Sykehus i FKB-Bygning (SSB bygningstype): 711 lokalsykehus, 712 sentralsykehus,
-# 713 regions-/universitetssykehus, 714 spesialsykehus, 719 annet sykehus.
+# Hospitals in FKB-Bygning: 711, 712, 713, 714, 719 
 SYKEHUS_TYPER = (711, 712, 713, 714, 719)
-SYKEHUS_KLYNGE_M = 300    # bygninger nærmere enn dette regnes som samme sykehusområde
+SYKEHUS_KLYNGE_M = 300    # buildings within a buffer of 300 meters are assumed to belong to the same hospital area
 
-# Enkeltbygg som skal regnes som sykehus selv om typen ikke er 71x.
-# Bygningsnummer fra results/helsebygg.gpkg – SJEKK i QGIS/Norgeskart at det er riktig bygg.
-SYKEHUS_EKSTRA_BYGG = {}      # Klinikk Alta tatt bort: ingen akuttmottak (Alta dekkes av legevakt-kjøringen)
 
-# Bygg med type 71x som IKKE skal regnes som sykehus (militære o.l. – ikke åpne for befolkningen).
+# Hospitals excluded from the analyze 
 SYKEHUS_EKSKLUDER_BYGG = {
     11504493:  "Bardu – militært",
     11524567:  "Målselv – militært",
@@ -90,17 +88,15 @@ SYKEHUS_EKSKLUDER_BYGG = {
     300858071: "Narvik - ingen akuttmottak",}
 
 
-MED_REHAB = False         # True: rehabiliteringsinstitusjoner (723) regnes også som mål
-
-MIN_KOMPONENT = 20        # mindre løsrevne vegbiter enn dette (noder) fjernes
-MIN_KANT_M = 1.0          # nærmere enn dette fra en lenkeende kobles bolig til enden
+MIN_KOMPONENT = 20        # road segments smaller than this (nodes) are removed
+MIN_KANT_M = 1.0          # closer than this, the dwelling is connected to the end of a linked chain
 
 STANDARD_FART = {"E": 80, "R": 80, "F": 80, "K": 50, "P": 30, "S": 30}
 
 
-# =========================================================================
-# HJELPEFUNKSJONER
-# =========================================================================
+
+#help functions 
+
 def finn_filer(mappe, pakrevd=True):
     filer = sorted(p for p in mappe.glob("*") if p.suffix.lower() in {".gml", ".gpkg", ".geojson"})
     if not filer and pakrevd:
@@ -191,9 +187,9 @@ def sett_kommune(bygg):
     return bygg["kildefil"].str.extract(r"(\d{4})")[0].astype("string")
 
 
-# =========================================================================
-# 1. VEGNETT
-# =========================================================================
+
+#1. ROAD NETWORK 
+
 t0 = time.time()
 nvdb_filer = finn_filer(NVDB_MAPPE)
 print(f"=== 1. Vegnett ({len(nvdb_filer)} NVDB-filer) ===")
@@ -225,7 +221,7 @@ print(f"  Fart satt fra vegkategori på {mangler.sum()} lenker uten fartsgrense"
 
 roads = roads.drop(columns=["kildefil"]).reset_index(drop=True)
 
-# --- Fjern små løsrevne vegbiter FØR boligene og sykehusene kobles på ------
+#removal of small seperate road segments 
 roads["rid"] = np.arange(len(roads))
 G0 = momepy.gdf_to_nx(roads, approach="primal", length="lengde_m")
 komponenter = list(nx.connected_components(G0))
@@ -237,9 +233,9 @@ print(f"\n  Sammenhengende deler: {len(store)} (fjernet {len(komponenter) - len(
 del G0
 
 
-# =========================================================================
-# 2. BOLIGER (FKB) OG SYKEHUS
-# =========================================================================
+
+# 2. FKB, HOSPITALS and LEGEVAKT
+
 fkb_filer = finn_filer(FKB_MAPPE)
 print(f"\n=== 2. FKB-bygninger ({len(fkb_filer)} filer) og mål: {MAAL} ===")
 deler = []
@@ -278,13 +274,13 @@ def lag_sykehus(bygg):
         print("  ADVARSEL: FKB mangler kolonnen 'bygningsnummer' – ekstra/ekskluderte bygg ignoreres")
         nr = pd.Series(np.nan, index=bygg.index)
 
-    typer = list(SYKEHUS_TYPER) + ([723] if MED_REHAB else [])
-    ekstra = nr.isin(list(SYKEHUS_EKSTRA_BYGG))
+    typer = list(SYKEHUS_TYPER) 
+    
     ekskl = nr.isin(list(SYKEHUS_EKSKLUDER_BYGG))
-    syk = bygg[(bygg["bt"].isin(typer) | ekstra) & ~ekskl].copy()
+    syk = bygg[(bygg["bt"].isin(typer)) & ~ekskl].copy()
 
     # Vis hva som ble lagt til / tatt bort, så du kan kontrollere bygningsnumrene
-    for tittel, liste, maske in [("Lagt til", SYKEHUS_EKSTRA_BYGG, ekstra),
+    for tittel, liste, maske in [
                                  ("Tatt bort", SYKEHUS_EKSKLUDER_BYGG, ekskl)]:
         if not liste:
             continue
@@ -377,9 +373,9 @@ else:
     print(mal[["navn", "dekker", "kommune", "bt", "kilde", "x", "y"]].round({"x": 0, "y": 0}).to_string(index=False))
 
 
-# =========================================================================
-# 3. KOBLE BOLIGER OG SYKEHUS TIL NÆRMESTE PUNKT PÅ VEGEN
-# =========================================================================
+
+# 3. CONNECTING BUILDINGS TO ROAD NETWORK 
+
 def splitt_og_koble(roads, punkter, min_kant_m=MIN_KANT_M):
     """
     Finn nærmeste punkt på nærmeste veglenke for hvert punkt, del lenken der og
@@ -483,9 +479,9 @@ print(boliger.groupby("komp").size().to_string())
 print("  Mål per sammenhengende del:")
 print(mal.groupby("komp").size().to_string())
 
-# =========================================================================
-# 4. AVSTAND TIL NÆRMESTE SYKEHUS
-# =========================================================================
+
+# 4. SHORTEST PATH 
+
 kilder = set(mal["node"])
 lengde = nx.multi_source_dijkstra_path_length(G, kilder, weight="lengde_m")
 tid = nx.multi_source_dijkstra_path_length(G, kilder, weight="tid_min")
@@ -503,9 +499,9 @@ per_kommune = (boliger.groupby("kommune")["avstand_km"]
 print("\n  Per kommune:")
 print(per_kommune.to_string())
 
-# =========================================================================
-# 5. LAGRE
-# =========================================================================
+
+# 5. SAVING RESULTS 
+
 for gdf in (boliger, mal):
     gdf["node_x"] = [n[0] for n in gdf["node"]]
     gdf["node_y"] = [n[1] for n in gdf["node"]]

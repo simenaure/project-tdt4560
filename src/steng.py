@@ -1,20 +1,22 @@
 """
-Steg 2: Steng veglenker i skredfaresoner og sammenlign reisetid med basis.
+Step 2: Close road segments in hazard zones and compare travel time 
 
-  Scenario A: alle utsatte lenker stengt samtidig
-  Scenario B: én utsatt lenke stengt om gangen -> rangering av svake punkter
+  Scenario A: all segments are closed
+  Scenario B: one segment at the time  -> ranking of weak points
 
-Ferjestrekninger stenges aldri (de krysser vann, ikke skredløp).
-Boliger som ikke har vegforbindelse til noen stasjon i dag, holdes utenfor tallene.
+Ferry routs are never closed 
+Houses that don't have a road connection to hospitals or legevakt today are kept out of the analyze
 
-Kjør:  python3 src/stengning.py [sykehus|legevakt]     (standard: sykehus)
-Leser: results/troms_analyse.gpkg  (sykehus)  eller  results/troms_legevakt_analyse.gpkg  (legevakt)
-Lager: results/<PREFIKS>_<scenario>.gpkg   (lag: vegnett, boliger, mal, fare)
+
+Run:  python3 src/steng.py [sykehus|legevakt]    
+Reads: results/troms_analyse.gpkg  (sykehus)  or  results/troms_legevakt_analyse.gpkg  (legevakt)
+Save: results/<PREFIKS>_<scenario>.gpkg   (lag: vegnett, boliger, mal, fare)
        results/<PREFIKS>_scenario_oppsummering.csv
        results/<PREFIKS>_kommuner_<scenario>.csv
-der PREFIKS er "troms" for sykehus og "troms_legevakt" for legevakt.
+where PREFIKS is "troms" for sykehus and "troms_legevakt" for legevakt.
 """
 
+#imports
 import sys
 
 import time
@@ -28,6 +30,7 @@ import pandas as pd
 import pyogrio
 import shapely
 
+#folders
 ROOT = Path(__file__).resolve().parent.parent
 RES = ROOT / "results"
 NVE = ROOT / "data" / "nve"
@@ -37,32 +40,33 @@ CRS = 25833
 MAAL = sys.argv[1].lower() if len(sys.argv) > 1 else "sykehus"
 if MAAL not in ("sykehus", "legevakt"):
     sys.exit("Bruk:  python3 src/stengning.py [sykehus|legevakt]")
-PREFIKS = OMRADE if MAAL == "sykehus" else f"{OMRADE}_legevakt"   # må stemme med bygg_nettverk.py
+PREFIKS = OMRADE if MAAL == "sykehus" else f"{OMRADE}_legevakt"   # must match bygg_nettverk.py
 print(f"Mål: {MAAL}")
 
-BUFFER_M = 10                 # lenker innen 10 m fra en sone regnes som utsatt
-TERSKEL_MIN = 0.5             # økning (min) før en bolig regnes som "rammet"
-KJOR_ENKELTSTENGNING = True   # scenario B – sett False for en rask kjøring
+BUFFER_M = 10                 # segments in a 10 m buffer from a zone are considered as exposed
+TERSKEL_MIN = 0.5             # increase (min) before a building are considered exposed 
+KJOR_ENKELTSTENGNING = True   # scenario B – set False for a fast run 
 
-# -------------------------------------------------------------------------
-# SCENARIER: navn -> liste med kilder. Hver kilde er enten
-#   - et filnavn i data/nve/ (første flate-lag i fila brukes), eller
-#   - en ordbok som velger lag og filtrerer ut riktige soner:
+
+# SCENARIER: name -> list  with files. Each files is either
+#   - a filename in data/nve/ (the first polygon layer in the file is used), or
+#   - a dictionary that selects a layer and filters for the relevant zones:
 #       {"fil": "Skredfaresoner.gml",
-#        "lag": "SkredFaresone",                              # valgfri
-#        "filter": {"skredStatistikkSannsynlighet": "100"},   # valgfri, kolonne: verdi(er)
-#        "navn": "skred_faresone_100"}                        # valgfri, vises i faretype
-# Kjør src/sjekk_nve.py for å se hvilke lag, kolonner og verdier filene har.
-# -------------------------------------------------------------------------
+#        "lag": "SkredFaresone",                              # optional
+#        "filter": {"skredStatistikkSannsynlighet": "100"},   # optional
+#        "navn": "skred_faresone_100"}                        # optional
+# Run src/explore_nve.py to see layers and features for nve data 
+
+
 SCENARIER = {
     "skred_100":  ["Skred_Faresone100Aar.geojson"],
     "skred_1000": ["Skred_Faresone1000Aar.geojson"],
     "skred_5000": ["Skred_Faresone5000Aar.geojson"],
 }
 
-# =========================================================================
-# 1. NETTVERK, BOLIGER OG MÅL
-# =========================================================================
+
+# 1. Network, buildngs and destinations 
+
 gpkg = RES / f"{PREFIKS}_analyse.gpkg"
 vegnett0 = gpd.read_file(gpkg, layer="vegnett")
 boliger0 = gpd.read_file(gpkg, layer="boliger")
@@ -105,7 +109,7 @@ def avstander(graf):
 
 
 def reisetid(dist, boliger):
-    return boliger["node"].map(dist).to_numpy(dtype=float)   # NaN = ingen forbindelse
+    return boliger["node"].map(dist).to_numpy(dtype=float)   # NaN = no connection 
 
 
 basis_dist = avstander(G)
@@ -181,9 +185,9 @@ def finn_utsatte(vegnett, fare):
     return treff.groupby("eid")["faretype"].agg(lambda s: ", ".join(sorted(set(s))))
 
 
-# =========================================================================
-# 2. KJØR SCENARIENE
-# =========================================================================
+
+# 2. Calculate closed roads 
+
 oppsummering = []
 for scenario, filer in SCENARIER.items():
     print(f"\n{'=' * 70}\nSCENARIO: {scenario}\n{'=' * 70}")
@@ -203,7 +207,7 @@ for scenario, filer in SCENARIER.items():
     km = vegnett.loc[vegnett["utsatt"], "lengde_m"].sum() / 1000
     print(f"  Utsatte lenker: {len(utsatte)} ({km:.1f} km)")
 
-    # --- A: alle utsatte lenker stengt -----------------------------------
+    # A all exposed roads closed
     H = G.copy()
     H.remove_edges_from([eid_til_kant[e] for e in utsatte])
     boliger["tid_stengt"] = reisetid(avstander(H), boliger)
@@ -226,7 +230,7 @@ for scenario, filer in SCENARIER.items():
     print("\n  Mest rammede kommuner:")
     print(per_kommune.head(8).to_string())
 
-    # --- B: én lenke stengt om gangen ------------------------------------
+    #B - one road segment at the time 
     if KJOR_ENKELTSTENGNING and utsatte:
         base = boliger["tid_base"].to_numpy(dtype=float)
         rader = []
@@ -264,12 +268,13 @@ for scenario, filer in SCENARIER.items():
         print("\n  10 mest kritiske utsatte lenker:")
         print(topp[vis].head(10).to_string(index=False))
 
-    # --- Lagre -----------------------------------------------------------
+    #saving 
+
     ut = RES / f"{PREFIKS}_{scenario}.gpkg"
     vegnett.to_file(ut, layer="vegnett", driver="GPKG")
     boliger.drop(columns=["node"]).to_file(ut, layer="boliger", driver="GPKG")
     mal.drop(columns=["node"]).to_file(ut, layer="mal", driver="GPKG")
-    fare.to_file(ut, layer="fare", driver="GPKG")       # faresonene som ble brukt (til nettsiden)
+    fare.to_file(ut, layer="fare", driver="GPKG")       # hazard zones
     print(f"\n  Lagret {ut.name}  ({(time.time() - t0) / 60:.1f} min)")
 
     oppsummering.append({
@@ -283,9 +288,9 @@ for scenario, filer in SCENARIER.items():
                              if lengre.any() else 0,
     })
 
-# =========================================================================
-# 3. OPPSUMMERING
-# =========================================================================
+
+# 3. RESULTS 
+
 if oppsummering:
     tab = pd.DataFrame(oppsummering)
     print(f"\n{'=' * 70}\nOPPSUMMERING\n{'=' * 70}")
