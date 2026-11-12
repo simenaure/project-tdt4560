@@ -2,14 +2,14 @@ import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
 import "./style.css";
 
-// ---------------------------------------------------------------------------
-// Innstillinger
-// ---------------------------------------------------------------------------
+
+// Settings 
+
 const TOKEN = import.meta.env.VITE_MAPBOX_TOKEN;
 const BASE = import.meta.env.BASE_URL;            // riktig både på localhost og GitHub Pages
 const DATA = `${BASE}data/nve/`;                  // må stemme med UT i eksporter_web.py
 
-// Bakgrunnskart brukeren kan velge mellom. Legg til eller fjern linjer her.
+// Background map
 const KARTVERKET = {
   version: 8,
   sources: {
@@ -25,11 +25,11 @@ const KARTVERKET = {
 };
 
 const STILER = [
-  { id: "outdoors",  navn: "Terreng",         stil: "mapbox://styles/mapbox/outdoors-v12" },
-  { id: "streets",   navn: "Gatekart",        stil: "mapbox://styles/mapbox/streets-v12" },
-  { id: "light",     navn: "Lyst",            stil: "mapbox://styles/mapbox/light-v11" },
-  { id: "dark",      navn: "Mørkt",           stil: "mapbox://styles/mapbox/dark-v11" },
-  { id: "satellitt", navn: "Satellitt",       stil: "mapbox://styles/mapbox/satellite-streets-v12" },
+  { id: "outdoors",  navn: "Terrain",         stil: "mapbox://styles/mapbox/outdoors-v12" },
+  { id: "streets",   navn: "Street map",        stil: "mapbox://styles/mapbox/streets-v12" },
+  { id: "light",     navn: "Light",            stil: "mapbox://styles/mapbox/light-v11" },
+  { id: "dark",      navn: "Dark",           stil: "mapbox://styles/mapbox/dark-v11" },
+  { id: "satellitt", navn: "Satellite",       stil: "mapbox://styles/mapbox/satellite-streets-v12" },
   { id: "kartverket", navn: "Kartverket topo", stil: KARTVERKET },
 ];
 const STANDARD_STIL = "outdoors";
@@ -53,72 +53,70 @@ const FARGE = {
 
 const TOM = { type: "FeatureCollection", features: [] };
 
-// ---------------------------------------------------------------------------
-// Sideoppsett
-// ---------------------------------------------------------------------------
+
+// Page upset
+
 document.querySelector("#app").innerHTML = `
   <aside class="sidepanel">
     <header>
       <p class="overtittel" id="overtittel">TDT4560</p>
-      <h1>Vegstengning ved skred</h1>
+      <h1>Road closures affected by landslides</h1>
       <p class="ingress">
-        Hva skjer med tilgangen til <span class="maalnavn">sykehus</span> når veger i
-        NVEs skredfaresoner stenges? Velg en faresone for å se hvilke boliger
-        som rammes og hvilke veglenker som er mest kritiske.
+        What happes to the access to <span class="maalnavn">hospital</span> when road segments in NVE landslide hazard zones closes? Chose a landslide hazard zone to see which resedential homes that/which are affected and which road segments that are most critical. 
       </p>
     </header>
 
     <section id="maalseksjon">
-      <h2>Tilgang til</h2>
+      <h2>Access to</h2>
       <div class="knapper" id="maalknapper"></div>
     </section>
 
     <section>
-      <h2>Faresone</h2>
+      <h2>Hazard zone</h2>
       <div class="knapper" id="scenarioknapper"></div>
     </section>
 
     <section>
-      <h2>Når alle utsatte veger stenges</h2>
+      <h2>When all segments are closed</h2>
       <div class="tall" id="nokkeltall"></div>
     </section>
 
     <section>
-      <h2>Mest kritiske veger</h2>
-      <p class="hjelp">Boliger rammet når vegen stenges alene. Klikk for å zoome.</p>
+      <h2>Most critical road segments</h2>
+      <p class="hjelp">Resedential homes affected when the road closes. Click to zoom.</p>
       <ol class="toppliste" id="toppliste"></ol>
     </section>
 
     <section>
-      <h2>Kartlag</h2>
-      <label><input type="checkbox" data-lag="fare" checked>
-        <span class="tegn flate" style="background:${FARGE.fare}"></span>Skredfaresone</label>
-      <label><input type="checkbox" data-lag="utsatt" checked>
-        <span class="tegn strek skala-strek"></span>Utsatte veglenker</label>
-      <label><input type="checkbox" data-lag="boliger" checked>Boliger</label>
+      <h2>Map layer</h2>
+      <label><input type="checkbox" data-lag="danger?" checked>
+        <span class="tegn flate" style="background:${FARGE.fare}"></span>Hazard zone</label>
+      <label><input type="checkbox" data-lag="exposed" checked>
+        <span class="tegn strek skala-strek"></span>Exposed road segments</label>
+      <label><input type="checkbox" data-lag="boliger" checked>Resedential buildings</label>
       <div class="innrykk">
-        <div><span class="tegn" style="background:${FARGE.upavirket}"></span>Upåvirket</div>
-        <div><span class="tegn" style="background:${FARGE.lengre}"></span>Lengre vei / reisetid</div>
-        <div><span class="tegn" style="background:${FARGE.avskaaret}"></span>Avskåret</div>
+        <div><span class="tegn" style="background:${FARGE.upavirket}"></span>Not affected</div>
+        <div><span class="tegn" style="background:${FARGE.lengre}"></span>Longer path / travel time</div>
+        <div><span class="tegn" style="background:${FARGE.avskaaret}"></span>Cut off</div>
       </div>
       <label><input type="checkbox" data-lag="mal" checked>
-        <span class="tegn ring"></span><span class="maalnavn maalstor">Sykehus</span></label>
+        <span class="tegn ring"></span><span class="maalnavn maalstor">Hospital</span></label>
       <label><input type="checkbox" data-lag="vegnett" checked>
-        <span class="tegn strek" style="background:#888"></span>Vegnett</label>
+        <span class="tegn strek" style="background:#888"></span>Road network</label>
       <label><input type="checkbox" data-lag="ferje" checked>
-        <span class="tegn strek ferjestrek"></span>Ferjesamband</label>
+        <span class="tegn strek ferjestrek"></span>Ferry connection</label>
     </section>
 
     <section>
-      <h2>Bakgrunnskart</h2>
+      <h2>Background map</h2>
       <div class="stilvalg" id="stilvalg">
         ${STILER.map((s) => `<button data-stil="${s.id}">${s.navn}</button>`).join("")}
       </div>
     </section>
 
     <footer>
-      Data: NVDB (Statens vegvesen), FKB-Bygning (Kartverket), skredfaresoner (NVE).
-      Avskåret = ingen vegforbindelse til noen <span class="maalnavn">sykehus</span>; ferje og båt er ikke med.
+      Data: NVDB (Statens vegvesen), FKB-Bygning (Kartverket), hazard zones (NVE).
+      Cut off = no connection to any <span class="maalnavn">hospital</span>; ferrys and boats are not included.
     </footer>
   </aside>
   <div id="kart"></div>
@@ -169,9 +167,9 @@ const tall = (v, des = 1) =>
 const oppsummeringP = hentJson("oppsummering.json");
 const scenarioCache = {};
 
-// Mål: "sykehus" (som før) eller "legevakt". Legevakt-filene har suffikset _legevakt.
+// Goal hospital or emergency care senter
 const MAAL_SUFFIKS = { sykehus: "", legevakt: "_legevakt" };
-const MAAL_NAVN = { sykehus: "sykehus", legevakt: "legevakt" };
+const MAAL_NAVN = { sykehus: "hospital", legevakt: "emergency care center" };
 let maal = "sykehus";
 
 const hentScenario = (id) =>
@@ -188,7 +186,7 @@ let oppsummering;
 let aktivt;
 let gjeldende = null;   // [veger, boliger, fare] for valgt scenario
 let kartKlart = false;
-let malData = null;     // { sykehus, legevakt } – målpunktene for begge mål
+let malData = null;    
 
 function visFeil(feil) {
   console.error(feil);
@@ -208,7 +206,7 @@ function zoomTilOmradet() {
   oppsummering = await oppsummeringP;
   if (oppsummering.omrade) {
     document.querySelector("#overtittel").textContent = `TDT4560 · ${oppsummering.omrade}`;
-    document.title = `Vegstengning ved skred – ${oppsummering.omrade}`;
+    document.title = `Road closuers under a landslide – ${oppsummering.omrade}`;
   }
   zoomTilOmradet();
   lagMaalknapper();
@@ -317,9 +315,9 @@ function leggTilLag(maks, vegnett, mal) {
   });
 }
 
-// ---------------------------------------------------------------------------
-// Bakgrunnskart
-// ---------------------------------------------------------------------------
+
+// Background map
+
 function lagStilvalg() {
   document.querySelectorAll("[data-stil]").forEach((knapp) => {
     knapp.classList.toggle("aktiv", knapp.dataset.stil === aktivStil);
@@ -345,9 +343,9 @@ function tegnScenario() {
   map.getSource("fare").setData(fare);
 }
 
-// ---------------------------------------------------------------------------
+
 // Scenarier
-// ---------------------------------------------------------------------------
+
 function lagScenarioknapper() {
   const boks = document.querySelector("#scenarioknapper");
   boks.innerHTML = maalScenarier()
@@ -357,15 +355,15 @@ function lagScenarioknapper() {
     knapp.addEventListener("click", () => velgScenario(knapp.dataset.scenario)));
 }
 
-// ---------------------------------------------------------------------------
-// Mål: sykehus / legevakt
-// ---------------------------------------------------------------------------
+
+// Destination: hospital / emergency care
+
 function lagMaalknapper() {
   const maalListe = Object.keys(oppsummering.maal ?? {});
-  document.querySelector("#maalseksjon").hidden = maalListe.length < 2;   // skjules hvis bare ett mål er eksportert
+  document.querySelector("#maalseksjon").hidden = maalListe.length < 2;  
   const boks = document.querySelector("#maalknapper");
   boks.innerHTML = maalListe
-    .map((id) => `<button data-maal="${id}">${oppsummering.maal[id].navn}</button>`)
+    .map((id) => `<button data-maal="${id}">${MAAL_NAVN[id] === "hospital" ? "Hospital" : "Emergency care center"}</button>`)
     .join("");
   boks.querySelectorAll("button").forEach((knapp) =>
     knapp.addEventListener("click", () => velgMaal(knapp.dataset.maal)));
@@ -417,19 +415,19 @@ function visNokkeltall(s) {
   document.querySelector("#nokkeltall").innerHTML = `
     <div class="tallkort">
       <span class="verdi">${tall(s.utsatt_km)} km</span>
-      <span class="etikett">veg i faresone (${s.utsatte_lenker} lenker)</span>
+      <span class="etikett">road in a hazard zone (${s.utsatte_lenker} segments)</span>
     </div>
     <div class="tallkort">
       <span class="verdi" style="color:${FARGE.avskaaret}">${s.boliger_avskaaret}</span>
-      <span class="etikett">boliger avskåret (${andel(s.boliger_avskaaret)})</span>
+      <span class="etikett">resedential homes that are cut off (${andel(s.boliger_avskaaret)})</span>
     </div>
     <div class="tallkort">
       <span class="verdi" style="color:${FARGE.lengre}">${forst(s.boliger_lengre_vei, s.boliger_lengre_tid)}</span>
-      <span class="etikett">boliger får ${enhet() === "km" ? "lengre vei" : "lengre reisetid"}</span>
+      <span class="etikett">resedential households get ${enhet() === "km" ? "longer path" : "longer rtraveltime"}</span>
     </div>
     <div class="tallkort">
       <span class="verdi">+${tall(forst(s[`median_okning_${enhet()}`], s.median_okning_min, s.median_okning_km))} ${enhet()}</span>
-      <span class="etikett">median økning for dem</span>
+      <span class="etikett">median increase</span>
     </div>`;
 }
 
@@ -438,7 +436,7 @@ function visToppliste(veger) {
   const perVeg = new Map();
   for (const f of veger.features) {
     const p = f.properties;
-    const nokkel = `${p.adressenavn ?? "Ukjent veg"}|${p.vegnummer ?? ""}`;
+    const nokkel = `${p.adressenavn ?? "Unknown road"}|${p.vegnummer ?? ""}`;
     const rad = perVeg.get(nokkel) ?? { navn: p.adressenavn ?? "Ukjent veg",
       nr: p.vegnummer, kat: p.vegkategori, rammet: 0, features: [] };
     rad.rammet = Math.max(rad.rammet, forst(p.rammet_boliger, p.rammet, 0));
@@ -454,7 +452,7 @@ function visToppliste(veger) {
           <span class="vegnavn">${r.navn}${r.nr ? ` <small>(${r.kat ?? ""}v ${r.nr})</small>` : ""}</span>
           <span class="vegtall">${r.rammet}</span>
         </li>`).join("")
-    : `<li class="tom">Ingen utsatte veger</li>`;
+    : `<li class="tom">No exposed road segments</li>`;
 
   liste.querySelectorAll("li[data-i]").forEach((li) =>
     li.addEventListener("click", () => zoomTil(topp[Number(li.dataset.i)].features)));
@@ -470,18 +468,18 @@ function zoomTil(features) {
   map.fitBounds(b, { padding: 120, maxZoom: 13.5, duration: 1200 });
 }
 
-// ---------------------------------------------------------------------------
-// Popups og kartlag
-// ---------------------------------------------------------------------------
+
+// Popups and map layer 
+
 function leggTilPopups() {
   map.on("click", "utsatt", (e) => {
     const p = e.features[0].properties;
     new mapboxgl.Popup({ maxWidth: "260px" })
       .setLngLat(e.lngLat)
       .setHTML(`
-        <b>${p.adressenavn ?? "Ukjent veg"}</b>${p.vegnummer ? ` (${p.vegkategori ?? ""}v ${p.vegnummer})` : ""}<br>
-        Boliger rammet hvis denne lenken stenges: <b>${forst(p.rammet_boliger, p.rammet, 0)}</b><br>
-        Av disse helt avskåret: ${forst(p.avskaaret_boliger, p.avskaaret, 0)}`)
+        <b>${p.adressenavn ?? "Unknown road"}</b>${p.vegnummer ? ` (${p.vegkategori ?? ""}v ${p.vegnummer})` : ""}<br>
+        Resedential househols affected if this road segment closes: <b>${forst(p.rammet_boliger, p.rammet, 0)}</b><br>
+        Of these are: ${forst(p.avskaaret_boliger, p.avskaaret, 0)} compleatly cut off`)
       .addTo(map);
   });
 
@@ -491,8 +489,8 @@ function leggTilPopups() {
       .setLngLat(e.lngLat)
       .setHTML(`
         <b>${p.status[0].toUpperCase() + p.status.slice(1)}</b><br>
-        ${enhet() === "km" ? "Avstand" : "Reisetid"} i dag: ${tall(forst(p.avstand_base, p.tid_base))} ${enhet()}<br>
-        Med stengte veger: ${p.status === "avskåret" ? "ingen vegforbindelse"
+        ${enhet() === "km" ? "Distance" : "Travel time"} to day: ${tall(forst(p.avstand_base, p.tid_base))} ${enhet()}<br>
+        With closed roads: ${p.status === "cut off" ? "no road connection"
           : `${tall(forst(p.avstand_stengt, p.tid_stengt))} ${enhet()}`}`)
       .addTo(map);
   });
@@ -514,7 +512,7 @@ function koblePaKartlag() {
     boks.addEventListener("change", () => settSynlighet(boks)));
 }
 
-// Hvis noen hukker av et lag før kartet er ferdig lastet
+// to catch error if the user tries to choose background map before the page loades. 
 function synkroniserSynlighet() {
   document.querySelectorAll("[data-lag]").forEach(settSynlighet);
 }

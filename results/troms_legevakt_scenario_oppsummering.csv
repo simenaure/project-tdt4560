@@ -1,0 +1,4 @@
+scenario,utsatte_lenker,utsatt_km,boliger_med_forbindelse,boliger_lengre_tid,boliger_avskaaret,median_okning_min
+skred_100,611,139.9,56305,2818,4860,28.3
+skred_1000,2400,361.8,56305,2813,8788,14.6
+skred_5000,4980,556.4,56305,7402,9709,32.6

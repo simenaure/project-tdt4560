@@ -44,21 +44,16 @@ HAZARD = {  # return period in years -> file
 # Homes shown in the network figure. Set to None to leave them out.
 BUILDINGS = "results/troms_analyse.gpkg"
 
-# Column with the name of each hospital. Set to None to skip labels.
-NAME_COLUMN = None
 
-# Background map (tiles from the internet) in the study area map. Needs the
-# package contextily: pip install contextily. If it is missing or there is no
-# connection, the map is drawn without a background.
-BASEMAP = True
+
 
 # The network detail: a small square showing edges and nodes.
 # DETAIL_CENTER = None lets the script pick a simple area by itself: a square
 # with about DETAIL_NODES nodes. To choose the place yourself, give the center
 # as (latitude, longitude), the way Google Maps and norgeskart.no show it when
 # you right-click a place, for example DETAIL_CENTER = (69.2296, 17.9811).
-DETAIL_CENTER = None
-DETAIL_SIZE = 1000   # width of the square in meters
+DETAIL_CENTER = (69.043955, 18.503851)
+DETAIL_SIZE = 500   # width of the square in meters
 DETAIL_NODES = 10    # how many nodes the automatic choice aims for
 
 # One set of colors for all maps, so they can be compared.
@@ -66,9 +61,9 @@ COLORS = {
     "land": "#f2f2f2",
     "border": "#9a9a9a",
     "road": "#555555",
-    "hospital": "#a45038",
+    
     "clinic": "#1f4e79",
-    "hazard": {100: "#b5541c", 1000: "#e08a3c", 5000: "#f3c88f"},
+    "hazard": {5000:"#e2230e", 1000: "#de6711", 100: "#ecde74"},
         "building": "#7a7a7a",
     "node": "#1f4e79",
 }
@@ -132,9 +127,7 @@ def nodes_from_edges(edges):
     return gpd.GeoDataFrame(geometry=[Point(p) for p in seen], crs=edges.crs)
 
 
-# --------------------------------------------------------------- HELPERS ----
-
-
+# HELPERS
 def add_scale_bar(ax, length_km=None):
     """Scale bar just below the lower left corner of the map, outside it.
 
@@ -167,7 +160,7 @@ def add_north_arrow(ax):
     In UTM zone 33, grid north differs a little from true north in Troms.
     That is acceptable for an overview map.
     """
-    ax.annotate("N", xy=(1.05, 0.99), xytext=(1.05, 0.90),
+    ax.annotate("N", xy=(-.05, 0.99), xytext=(-.05, 0.90),
                 xycoords="axes fraction", ha="center", va="center", fontsize=10,
                 arrowprops=dict(arrowstyle="-|>", color="black", linewidth=1.2),
                 zorder=10, annotation_clip=False)
@@ -199,27 +192,9 @@ def finish(fig, ax, handles, filename, frame=False):
     print(f"Saved {out}")
 
 
-def add_basemap(ax):
-    """Put a background map under the layers. Returns True if it worked."""
-    if not BASEMAP:
-        return False
-    try:
-        import contextily as cx
-        cx.add_basemap(ax, crs=CRS, source=cx.providers.CartoDB.Positron,
-                       attribution_size=5)
-        return True
-    except Exception as error:  # package missing or no internet
-        print(f"  No background map ({type(error).__name__}: {error})")
-        return False
 
 
 def mark_detail(ax, zoom_box, extent):
-    """Show where the network detail is without covering the network.
-
-    A small dot marks the place. The label stands outside the network, on the
-    nearest side, and a thin line connects the two. extent is the bounds of
-    the road network: (xmin, ymin, xmax, ymax).
-    """
     bxmin, bymin, bxmax, bymax = zoom_box
     x, y = (bxmin + bxmax) / 2, (bymin + bymax) / 2
     xmin, ymin, xmax, ymax = extent
@@ -252,12 +227,6 @@ def line_handle(color, label, linewidth=1.5):
 
 
 def detail_box(roads):
-    """The square shown in the network detail: (xmin, ymin, xmax, ymax).
-
-    With DETAIL_CENTER set, the square is centered there. Otherwise the road
-    network is divided into squares, the nodes in each are counted, and the
-    square with a node count closest to DETAIL_NODES is used.
-    """
     half = DETAIL_SIZE / 2
     if DETAIL_CENTER is not None:
         lat, lon = DETAIL_CENTER
@@ -278,78 +247,29 @@ def detail_box(roads):
     box_ = (xmin, ymin, xmin + DETAIL_SIZE, ymin + DETAIL_SIZE)
     center = gpd.GeoSeries([Point(xmin + half, ymin + half)],
                            crs=CRS).to_crs("EPSG:4326").iloc[0]
-    print(f"  Network detail chosen automatically: {counts[best]} nodes, "
-          f"center at ({center.y:.4f}, {center.x:.4f}).")
-    print("  To keep or move it, set DETAIL_CENTER to those numbers.")
     return box_
 
 
-# ------------------------------------------------------------------ MAPS ----
+# MAPS
 
-
-def study_area_map(municipalities, hospitals, clinics,
-                   filename="study_area"):
-    """Overview without roads: municipalities, hospitals and emergency clinics."""
-    fig, ax = plt.subplots(figsize=(7, 8))
-
-    # Set the extent first, so the background map covers the right area.
-    xmin, ymin, xmax, ymax = municipalities.total_bounds
-    pad = 0.03 * max(xmax - xmin, ymax - ymin)
-    ax.set_xlim(xmin - pad, xmax + pad)
-    ax.set_ylim(ymin - pad, ymax + pad)
-    ax.set_aspect("equal")
-
-    has_background = add_basemap(ax)
-    if has_background:
-        municipalities.plot(ax=ax, facecolor=(1, 1, 1, 0.25),
-                            edgecolor="#555555", linewidth=0.6)
-    else:
-        municipalities.plot(ax=ax, facecolor=COLORS["land"],
-                            edgecolor=COLORS["border"], linewidth=0.5)
-    clinics.plot(ax=ax, color=COLORS["clinic"], marker="^", markersize=30,
-                 edgecolor="white", linewidth=0.4, zorder=5)
-    hospitals.plot(ax=ax, color=COLORS["hospital"], marker="s", markersize=45,
-                   edgecolor="white", linewidth=0.4, zorder=6)
-
-    if NAME_COLUMN and NAME_COLUMN in hospitals.columns:
-        for _, row in hospitals.iterrows():
-            point = row.geometry.representative_point()
-            ax.annotate(row[NAME_COLUMN], (point.x, point.y), xytext=(5, 5),
-                        textcoords="offset points", fontsize=8)
-
-    handles = [
-        point_handle(COLORS["hospital"], "s", "Hospital"),
-        point_handle(COLORS["clinic"], "^", "Emergency clinic"),
-        Patch(facecolor="none" if has_background else COLORS["land"],
-              edgecolor="#555555" if has_background else COLORS["border"],
-              label="Municipality"),
-    ]
-    finish(fig, ax, handles, filename)
 
 
 def road_network_map(roads, zoom_box=None, filename="road_network"):
     """The whole road network as lines only: no background and no nodes."""
     fig, ax = plt.subplots(figsize=(7, 8))
     roads.plot(ax=ax, color=COLORS["road"], linewidth=0.4)
-    if zoom_box is not None:
-        mark_detail(ax, zoom_box, roads.total_bounds)
+    #if zoom_box is not None:
+      #  mark_detail(ax, zoom_box, roads.total_bounds)
 
     handles = [line_handle(COLORS["road"], "Road network", linewidth=1)]
     finish(fig, ax, handles, filename)
 
 
 def hazard_map(municipalities, hazard, roads=None, filename="hazard_zones"):
-    """Hazard zones by return period on the municipalities. No roads are drawn.
-
-    hazard is a dict: return period in years -> GeoDataFrame of zones.
-    If roads are given, the number of links that intersect a zone is printed.
-    """
     fig, ax = plt.subplots(figsize=(7, 8))
     municipalities.plot(ax=ax, facecolor=COLORS["land"],
                         edgecolor=COLORS["border"], linewidth=0.5)
 
-    # The largest zones (5000 years) are drawn first, the 100-year zones on top.
-    # The outline makes small zones visible on a map of the whole county.
     for years in sorted(hazard, reverse=True):
         zones = hazard[years]
         if len(zones) == 0:
@@ -429,7 +349,7 @@ if __name__ == "__main__":
     hospitals = as_points(load(HOSPITALS, ("Point", "Polygon")))
     clinics = as_points(load(CLINICS, ("Point", "Polygon")))
 
-    study_area_map(municipalities, hospitals, clinics)
+    
 
     zoom_box = detail_box(roads)
     road_network_map(roads, zoom_box=zoom_box)
