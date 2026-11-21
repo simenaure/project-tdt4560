@@ -59,9 +59,12 @@ KJOR_ENKELTSTENGNING = True   # scenario B – set False for a fast run
 
 
 SCENARIER = {
-    "skred_100":  ["Skred_Faresone100Aar.geojson"],
-    "skred_1000": ["Skred_Faresone1000Aar.geojson"],
-    "skred_5000": ["Skred_Faresone5000Aar.geojson"],
+    "skred_100":  ["Skred_Faresone100Aar.geojson",
+                   "Skred_Faresone100Aar(nordland_og_finnmark).geojson"],
+    "skred_1000": ["Skred_Faresone1000Aar.geojson",
+                   "Skred_Faresone1000Aar(nordland_og_finnmark).geojson"],
+    "skred_5000": ["Skred_Faresone5000Aar.geojson",
+                   "Skred_Faresone5000Aar(nordland_og_finnmark).geojson"],
 }
 
 
