@@ -4,8 +4,8 @@
     {
       "id": "skred_100",
       "navn": "1/100 år",
-      "utsatte_lenker": 364,
-      "utsatt_km": 82.6,
+      "utsatte_lenker": 611,
+      "utsatt_km": 139.9,
       "boliger_totalt": 56305,
       "boliger_lengre_tid": 5393,
       "boliger_avskaaret": 12302,
@@ -14,22 +14,22 @@
     {
       "id": "skred_1000",
       "navn": "1/1000 år",
-      "utsatte_lenker": 1830,
-      "utsatt_km": 264.2,
+      "utsatte_lenker": 2400,
+      "utsatt_km": 361.9,
       "boliger_totalt": 56305,
-      "boliger_lengre_tid": 5975,
-      "boliger_avskaaret": 13544,
+      "boliger_lengre_tid": 6139,
+      "boliger_avskaaret": 13644,
       "median_okning_min": 6.9
     },
     {
       "id": "skred_5000",
       "navn": "1/5000 år",
-      "utsatte_lenker": 3868,
-      "utsatt_km": 412.1,
+      "utsatte_lenker": 4979,
+      "utsatt_km": 556.4,
       "boliger_totalt": 56305,
-      "boliger_lengre_tid": 12367,
+      "boliger_lengre_tid": 12631,
       "boliger_avskaaret": 14301,
-      "median_okning_min": 149.3
+      "median_okning_min": 147.0
     }
   ],
   "maks_rammet": 11407,
@@ -53,8 +53,8 @@
         {
           "id": "skred_100",
           "navn": "1/100 år",
-          "utsatte_lenker": 364,
-          "utsatt_km": 82.6,
+          "utsatte_lenker": 611,
+          "utsatt_km": 139.9,
           "boliger_totalt": 56305,
           "boliger_lengre_tid": 5393,
           "boliger_avskaaret": 12302,
@@ -63,22 +63,22 @@
         {
           "id": "skred_1000",
           "navn": "1/1000 år",
-          "utsatte_lenker": 1830,
-          "utsatt_km": 264.2,
+          "utsatte_lenker": 2400,
+          "utsatt_km": 361.9,
           "boliger_totalt": 56305,
-          "boliger_lengre_tid": 5975,
-          "boliger_avskaaret": 13544,
+          "boliger_lengre_tid": 6139,
+          "boliger_avskaaret": 13644,
           "median_okning_min": 6.9
         },
         {
           "id": "skred_5000",
           "navn": "1/5000 år",
-          "utsatte_lenker": 3868,
-          "utsatt_km": 412.1,
+          "utsatte_lenker": 4979,
+          "utsatt_km": 556.4,
           "boliger_totalt": 56305,
-          "boliger_lengre_tid": 12367,
+          "boliger_lengre_tid": 12631,
           "boliger_avskaaret": 14301,
-          "median_okning_min": 149.3
+          "median_okning_min": 147.0
         }
       ]
     },
@@ -91,31 +91,31 @@
         {
           "id": "skred_100",
           "navn": "1/100 år",
-          "utsatte_lenker": 364,
-          "utsatt_km": 82.6,
+          "utsatte_lenker": 611,
+          "utsatt_km": 139.9,
           "boliger_totalt": 56305,
-          "boliger_lengre_tid": 2925,
-          "boliger_avskaaret": 4753,
-          "median_okning_min": 28.6
+          "boliger_lengre_tid": 2818,
+          "boliger_avskaaret": 4860,
+          "median_okning_min": 28.3
         },
         {
           "id": "skred_1000",
           "navn": "1/1000 år",
-          "utsatte_lenker": 1830,
-          "utsatt_km": 264.2,
+          "utsatte_lenker": 2400,
+          "utsatt_km": 361.8,
           "boliger_totalt": 56305,
-          "boliger_lengre_tid": 2988,
-          "boliger_avskaaret": 8582,
-          "median_okning_min": 15.8
+          "boliger_lengre_tid": 2813,
+          "boliger_avskaaret": 8788,
+          "median_okning_min": 14.6
         },
         {
           "id": "skred_5000",
           "navn": "1/5000 år",
-          "utsatte_lenker": 3868,
-          "utsatt_km": 412.1,
+          "utsatte_lenker": 4980,
+          "utsatt_km": 556.4,
           "boliger_totalt": 56305,
-          "boliger_lengre_tid": 7459,
-          "boliger_avskaaret": 9621,
+          "boliger_lengre_tid": 7402,
+          "boliger_avskaaret": 9709,
           "median_okning_min": 32.6
         }
       ]
