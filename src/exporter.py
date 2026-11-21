@@ -1,22 +1,13 @@
 """
-Steg 3: Eksporter resultatene til nettsiden (web/public/data/nve/).
+Step 3: Export the results to the webpage (web/public/data/nve/).
 
-Leser results/<PREFIKS>_<scenario>.gpkg fra stengning.py (lag: vegnett, boliger,
-mal, fare) for hvert mål (sykehus og legevakt) og skriver små GeoJSON-filer i lengde/bredde (EPSG:4326) som
-Mapbox-kartet i web/ laster inn. Faresonene hentes fra gpkg-en, så kartet viser
-nøyaktig de sonene analysen brukte.
+Reads the results from steng.py and makes GeoJson files in lon/lat (EPSG:4326) which the Mapbox map can read 
 
-For at nettsiden skal være rask med hele Troms:
-  - bakgrunnsvegnettet tar bare med offentlige veger (E, R, F, K) og ferjer
-  - geometrien forenkles og koordinatene rundes av til ~1 m
+To make sure the webpage loads fast:
 
-Filnavn på nettsiden (sykehus beholder de gamle navnene, legevakt får suffikset _legevakt):
-  vegnett.geojson, fare_<scenario>.geojson        felles
-  mal.geojson, boliger_<scenario>.geojson, veger_<scenario>.geojson           sykehus
-  mal_legevakt.geojson, boliger_<scenario>_legevakt.geojson, veger_<scenario>_legevakt.geojson
-oppsummering.json har "scenarier" (sykehus, som før) og "maal" med begge målene.
+  - the geometry are simplefied and rounded to nearest ~1 m
 
-Kjør:  python3 src/eksporter_web.py
+Run:  python3 src/exsporter.py
 """
 
 import json
@@ -32,7 +23,7 @@ RES = ROOT / "results"
 UT = ROOT / "web" / "public" / "data" / "nve"
 OMRADE = "troms"
 OMRADE_NAVN = "Troms"
-TERSKEL_MIN = 0.5            # må stemme med TERSKEL_MIN i stengning.py
+TERSKEL_MIN = 0.5
 
 VEGNETT_KATEGORIER = ["E", "R", "F", "K"]   # private veger (P) og skogsbilveger (S) utelates på nettsiden
 
