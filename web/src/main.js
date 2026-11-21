@@ -6,8 +6,8 @@ import "./style.css";
 // Settings 
 
 const TOKEN = import.meta.env.VITE_MAPBOX_TOKEN;
-const BASE = import.meta.env.BASE_URL;            // riktig både på localhost og GitHub Pages
-const DATA = `${BASE}data/nve/`;                  // må stemme med UT i eksporter_web.py
+const BASE = import.meta.env.BASE_URL;            
+const DATA = `${BASE}data/nve/`;                 
 
 // Background map
 const KARTVERKET = {
@@ -30,9 +30,18 @@ const STILER = [
   { id: "light",     navn: "Light",            stil: "mapbox://styles/mapbox/light-v11" },
   { id: "dark",      navn: "Dark",           stil: "mapbox://styles/mapbox/dark-v11" },
   { id: "satellitt", navn: "Satellite",       stil: "mapbox://styles/mapbox/satellite-streets-v12" },
-  { id: "kartverket", navn: "Kartverket topo", stil: KARTVERKET },
+  { id: "kartverket", navn: "Kartverket (topo)", stil: KARTVERKET },
 ];
-const STANDARD_STIL = "outdoors";
+const STANDARD_STIL = "light";
+
+
+
+const STATUS_NAVN = {
+  "avskåret": "Cut off",
+  "lengre reisetid": "Longer travel time",
+  "lengre vei": "Longer travel time",
+  "upåvirket": "Not affected",
+};
 
 function lagretStil() {
   try {
@@ -59,10 +68,10 @@ const TOM = { type: "FeatureCollection", features: [] };
 document.querySelector("#app").innerHTML = `
   <aside class="sidepanel">
     <header>
-      <p class="overtittel" id="overtittel">TDT4560</p>
+      <p class="overtittel" id="overtittel"></p>
       <h1>Road closures affected by landslides</h1>
       <p class="ingress">
-        What happes to the access to <span class="maalnavn">hospital</span> when road segments in NVE landslide hazard zones closes? Chose a landslide hazard zone to see which resedential homes that/which are affected and which road segments that are most critical. 
+        What happes to the access to the access to hospitals or emergency medical services when road segments in NVE landslide hazard zones closes? Chose a landslide hazard zone to see which resedential homes that are affected and which road segments that are most critical. 
       </p>
     </header>
 
@@ -89,14 +98,14 @@ document.querySelector("#app").innerHTML = `
 
     <section>
       <h2>Map layer</h2>
-      <label><input type="checkbox" data-lag="danger?" checked>
+      <label><input type="checkbox" data-lag="fare" checked>
         <span class="tegn flate" style="background:${FARGE.fare}"></span>Hazard zone</label>
-      <label><input type="checkbox" data-lag="exposed" checked>
+      <label><input type="checkbox" data-lag="utsatt" checked>
         <span class="tegn strek skala-strek"></span>Exposed road segments</label>
       <label><input type="checkbox" data-lag="boliger" checked>Resedential buildings</label>
       <div class="innrykk">
         <div><span class="tegn" style="background:${FARGE.upavirket}"></span>Not affected</div>
-        <div><span class="tegn" style="background:${FARGE.lengre}"></span>Longer path / travel time</div>
+        <div><span class="tegn" style="background:${FARGE.lengre}"></span>longer travel time</div>
         <div><span class="tegn" style="background:${FARGE.avskaaret}"></span>Cut off</div>
       </div>
       <label><input type="checkbox" data-lag="mal" checked>
@@ -133,15 +142,15 @@ if (!TOKEN) {
   throw new Error("VITE_MAPBOX_TOKEN mangler");
 }
 
-// ---------------------------------------------------------------------------
-// Kart
-// ---------------------------------------------------------------------------
+
+// Map
+
 mapboxgl.accessToken = TOKEN;
 let aktivStil = lagretStil();
 const map = new mapboxgl.Map({
   container: "kart",
   style: STILER.find((s) => s.id === aktivStil).stil,
-  center: [19.0, 69.4],     // Troms – zoomes til dataene når de er lastet
+  center: [19.0, 69.4],     // Troms – zooms to datalayers when they are loaded
   zoom: 6.5,
 });
 map.addControl(new mapboxgl.NavigationControl(), "top-right");
@@ -154,8 +163,7 @@ async function hentJson(fil) {
   return svar.json();
 }
 
-// Eksporten kan være i km (close_hazard.py) eller minutter (stengning.py).
-// Disse hjelperne leser det navnet som finnes.
+// The export can be in km.
 const forst = (...v) => v.find((x) => x !== null && x !== undefined);
 const enhet = () => oppsummering?.enhet ?? "min";
 const rammetUttrykk = ["coalesce", ["get", "rammet_boliger"], ["get", "rammet"], 0];
@@ -163,7 +171,7 @@ const rammetUttrykk = ["coalesce", ["get", "rammet_boliger"], ["get", "rammet"],
 const tall = (v, des = 1) =>
   v === null || v === undefined || Number.isNaN(Number(v)) ? "–" : Number(v).toFixed(des);
 
-// Data lastes uavhengig av kartet, så sidepanelet fungerer selv om kartet feiler
+// Data loads independent om the map 
 const oppsummeringP = hentJson("oppsummering.json");
 const scenarioCache = {};
 
@@ -176,15 +184,15 @@ const hentScenario = (id) =>
   (scenarioCache[`${maal}:${id}`] ??= Promise.all([
     hentJson(`veger_${id}${MAAL_SUFFIKS[maal]}.geojson`),
     hentJson(`boliger_${id}${MAAL_SUFFIKS[maal]}.geojson`),
-    hentJson(`fare_${id}.geojson`),            // faresonene er felles for begge mål
+    hentJson(`fare_${id}.geojson`),            // hazards are common target
   ]));
 
-// Scenariene for valgt mål (eldre oppsummering.json uten "maal" gir bare sykehus)
+// the scenarios for choosen target 
 const maalScenarier = () => oppsummering.maal?.[maal]?.scenarier ?? oppsummering.scenarier;
 
 let oppsummering;
 let aktivt;
-let gjeldende = null;   // [veger, boliger, fare] for valgt scenario
+let gjeldende = null;   // [roads, resedential hoes, ferry)
 let kartKlart = false;
 let malData = null;    
 
@@ -199,13 +207,14 @@ let harZoomet = false;
 function zoomTilOmradet() {
   if (harZoomet || !oppsummering?.bbox) return;
   harZoomet = true;
+ 
   map.fitBounds(oppsummering.bbox, { padding: 40, duration: 0 });
 }
 
 (async function start() {
   oppsummering = await oppsummeringP;
   if (oppsummering.omrade) {
-    document.querySelector("#overtittel").textContent = `TDT4560 · ${oppsummering.omrade}`;
+    document.querySelector("#overtittel").textContent = ` ${oppsummering.omrade}`;
     document.title = `Road closuers under a landslide – ${oppsummering.omrade}`;
   }
   zoomTilOmradet();
@@ -224,13 +233,13 @@ const fellesP = Promise.all([
     legevakt: TOM,
   })),
 ]).then(async ([vegnett, mal]) => {
-  try { mal.legevakt = await hentJson("mal_legevakt.geojson"); } catch { /* ingen legevakt-eksport */ }
+  try { mal.legevakt = await hentJson("mal_legevakt.geojson"); } catch { /* no emergency care center-export */ }
   return [vegnett, mal];
 });
 fellesP.catch(visFeil);
 
-// "style.load" kommer første gang kartet lastes OG hver gang bakgrunnskartet byttes.
-// Et nytt bakgrunnskart fjerner alle egne lag, så de legges til på nytt her.
+// "style.load" appears the first time the background map loads and every time the map are changed
+
 let stilVersjon = 0;
 let popupsLagt = false;
 
@@ -238,7 +247,7 @@ map.on("style.load", async () => {
   const versjon = ++stilVersjon;
   kartKlart = false;
   const [opp, [vegnett, mal]] = await Promise.all([oppsummeringP, fellesP]);
-  if (versjon !== stilVersjon || map.getSource("fare")) return;   // ny stil valgt i mellomtiden
+  if (versjon !== stilVersjon || map.getSource("fare")) return;   
 
   malData = mal;
   leggTilLag(Math.max(opp.maks_rammet, 1), vegnett, mal[maal]);
@@ -315,7 +324,6 @@ function leggTilLag(maks, vegnett, mal) {
   });
 }
 
-
 // Background map
 
 function lagStilvalg() {
@@ -330,7 +338,7 @@ function byttStil(id) {
   aktivStil = id;
   document.querySelectorAll("[data-stil]").forEach((k) =>
     k.classList.toggle("aktiv", k.dataset.stil === id));
-  try { localStorage.setItem("bakgrunnskart", id); } catch { /* privat modus o.l. */ }
+  try { localStorage.setItem("bakgrunnskart", id); } catch { /* private modus */ }
   kartKlart = false;
   map.setStyle(STILER.find((s) => s.id === id).stil, { diff: false });
 }
@@ -344,7 +352,7 @@ function tegnScenario() {
 }
 
 
-// Scenarier
+// Scenarios
 
 function lagScenarioknapper() {
   const boks = document.querySelector("#scenarioknapper");
@@ -386,10 +394,10 @@ async function velgMaal(id) {
   oppdaterMaaltekster();
   if (kartKlart && malData) map.getSource("mal").setData(malData[maal] ?? TOM);
 
-  // Behold valgt faresone hvis den finnes også for det nye målet
+  // Keep chosen hazard zone
   lagScenarioknapper();
   const finnes = maalScenarier().some((s) => s.id === forrigeScenario);
-  aktivt = null;                       // tving ny innlasting
+  aktivt = null;                       
   gjeldende = null;
   await velgScenario(finnes ? forrigeScenario : maalScenarier()[0].id);
 }
@@ -404,7 +412,7 @@ async function velgScenario(id) {
 
   const mittMaal = maal;
   const data = await hentScenario(id);
-  if (id !== aktivt || mittMaal !== maal) return;   // brukeren rakk å klikke et annet scenario/mål
+  if (id !== aktivt || mittMaal !== maal) return;
   gjeldende = data;
   visToppliste(data[0]);
   tegnScenario();
@@ -423,7 +431,7 @@ function visNokkeltall(s) {
     </div>
     <div class="tallkort">
       <span class="verdi" style="color:${FARGE.lengre}">${forst(s.boliger_lengre_vei, s.boliger_lengre_tid)}</span>
-      <span class="etikett">resedential households get ${enhet() === "km" ? "longer path" : "longer rtraveltime"}</span>
+      <span class="etikett">resedential homes get ${enhet() === "km" ? "" : "Longer travel time"}</span>
     </div>
     <div class="tallkort">
       <span class="verdi">+${tall(forst(s[`median_okning_${enhet()}`], s.median_okning_min, s.median_okning_km))} ${enhet()}</span>
@@ -432,7 +440,6 @@ function visNokkeltall(s) {
 }
 
 function visToppliste(veger) {
-  // Én rad per veg (samme navn + nummer), med verste lenke
   const perVeg = new Map();
   for (const f of veger.features) {
     const p = f.properties;
@@ -485,12 +492,14 @@ function leggTilPopups() {
 
   map.on("click", "boliger", (e) => {
     const p = e.features[0].properties;
+    const avskaaret = p.status === "avskåret";
     new mapboxgl.Popup({ maxWidth: "240px" })
       .setLngLat(e.lngLat)
       .setHTML(`
-        <b>${p.status[0].toUpperCase() + p.status.slice(1)}</b><br>
-        ${enhet() === "km" ? "Distance" : "Travel time"} to day: ${tall(forst(p.avstand_base, p.tid_base))} ${enhet()}<br>
+        <b>${STATUS_NAVN[p.status] ?? p.status}</b><br>
+        ${enhet() === "km" ? "Distance" : "Travel time"} today: ${tall(forst(p.avstand_base, p.tid_base))} ${enhet()}<br>
         With closed roads: ${p.status === "cut off" ? "no road connection"
+        //With closed roads: ${avskaaret ? "no road connection"
           : `${tall(forst(p.avstand_stengt, p.tid_stengt))} ${enhet()}`}`)
       .addTo(map);
   });
@@ -500,6 +509,7 @@ function leggTilPopups() {
     map.on("mouseleave", id, () => (map.getCanvas().style.cursor = ""));
   }
 }
+
 
 function settSynlighet(boks) {
   if (map.getLayer(boks.dataset.lag)) {

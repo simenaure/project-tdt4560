@@ -22,7 +22,7 @@
     height: 100vh;
   }
   
-  /* ---------- Sidepanel ---------- */
+  /*Side panel */
   .sidepanel {
     overflow-y: auto;
     padding: 24px 22px;
@@ -45,7 +45,7 @@
   .ingress { font-size: 14px; line-height: 1.5; color: #333; }
   .hjelp { font-size: 12px; color: var(--dempet); margin: -4px 0 8px; }
   
-  /* Scenarioknapper */
+  /* Scenario buttons */
   .knapper { display: flex; gap: 6px; }
   .knapper button {
     flex: 1;
@@ -60,7 +60,7 @@
   .knapper button:hover { border-color: var(--aksent); }
   .knapper button.aktiv { background: var(--aksent); border-color: var(--aksent); color: white; }
   
-  /* Bakgrunnskart */
+  /* Background map */
   .stilvalg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .stilvalg button {
     padding: 7px 4px;
@@ -74,7 +74,7 @@
   .stilvalg button:hover { border-color: var(--aksent); }
   .stilvalg button.aktiv { border-color: var(--aksent); box-shadow: inset 0 0 0 1px var(--aksent); font-weight: 600; }
   
-  /* Nøkkeltall */
+  /* Key Features */
   .tall { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .tallkort {
     background: var(--flate);
@@ -87,7 +87,7 @@
   .verdi { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; }
   .etikett { font-size: 12px; color: var(--dempet); line-height: 1.3; }
   
-  /* Toppliste */
+  /* Top List */
   .toppliste { list-style: none; display: flex; flex-direction: column; gap: 4px; }
   .toppliste li {
     display: flex;
@@ -103,7 +103,7 @@
   .vegnavn small { color: var(--dempet); }
   .vegtall { font-weight: 650; color: #bd0026; font-variant-numeric: tabular-nums; }
   
-  /* Kartlag og tegnforklaring */
+  /* Map Layer */
   .sidepanel label { display: flex; align-items: center; gap: 6px; font-size: 14px; margin: 5px 0; cursor: pointer; }
   .innrykk { margin: 0 0 4px 26px; font-size: 13px; color: #333; }
   .innrykk div { margin: 3px 0; }
@@ -125,7 +125,7 @@
   
   footer { margin-top: auto; font-size: 11px; line-height: 1.5; color: var(--dempet); }
   
-  /* ---------- Kart ---------- */
+  /* Map */
   #kart { position: relative; }
   
   .feilmelding {
@@ -138,9 +138,3 @@
   
   .mapboxgl-popup-content { font-family: inherit; font-size: 13px; line-height: 1.5; padding: 10px 14px; }
   
-  /* ---------- Mobil ---------- */
-  @media (max-width: 800px) {
-    #app { grid-template-columns: 1fr; grid-template-rows: 55vh auto; }
-    #kart { grid-row: 1; }
-    .sidepanel { grid-row: 2; border-right: none; border-top: 1px solid var(--linje); }
-  }
