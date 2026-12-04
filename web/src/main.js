@@ -71,7 +71,7 @@ document.querySelector("#app").innerHTML = `
       <p class="overtittel" id="overtittel"></p>
       <h1>Road closures affected by landslides</h1>
       <p class="ingress">
-        What happes to the access to the access to hospitals or emergency medical services when road segments in NVE landslide hazard zones closes? Chose a landslide hazard zone to see which resedential homes that are affected and which road segments that are most critical. 
+        What happes to the access to the access to hospitals or the OOH service when road segments in NVE landslide hazard zones closes? Chose a landslide hazard zone to see which resedential homes that are affected and which road segments that are most critical. 
       </p>
     </header>
 
@@ -371,7 +371,7 @@ function lagMaalknapper() {
   document.querySelector("#maalseksjon").hidden = maalListe.length < 2;  
   const boks = document.querySelector("#maalknapper");
   boks.innerHTML = maalListe
-    .map((id) => `<button data-maal="${id}">${MAAL_NAVN[id] === "hospital" ? "Hospital" : "Emergency care center"}</button>`)
+    .map((id) => `<button data-maal="${id}">${MAAL_NAVN[id] === "hospital" ? "Hospital" : "OOH service"}</button>`)
     .join("");
   boks.querySelectorAll("button").forEach((knapp) =>
     knapp.addEventListener("click", () => velgMaal(knapp.dataset.maal)));

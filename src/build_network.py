@@ -197,13 +197,19 @@ roads = les_alle(nvdb_filer, "Veglenke")
 if roads is None:
     sys.exit("Fant ikke laget 'Veglenke' i NVDB-filene")
 print(f"  Veglenker inn: {len(roads)}")
-
+print(roads["typeVeg"].value_counts())
+print(roads["detaljnivå"].value_counts())
+km_for = roads.geometry.length.sum() / 1000  
 tv = roads["typeVeg"]
 er_bil = tv.isin(BILVEG_TYPER) & roads["detaljnivå"].isin(DETALJNIVA)
 er_ferje = tv.isin(FERJE_TYPER)
 roads = roads[er_bil | er_ferje].copy()
 roads["er_ferje"] = roads["typeVeg"].isin(FERJE_TYPER)
 print(f"  Etter filtrering: {len(roads)} lenker, av dem {roads['er_ferje'].sum()} ferjestrekninger")
+print(roads["typeVeg"].value_counts())
+print(roads["detaljnivå"].value_counts())
+km_etter = roads.geometry.length.sum() / 1000
+print(f"  Lengde: {km_for:.0f} km → {km_etter:.0f} km ({(1 - km_etter / km_for) * 100:.1f} % fjernet)")
 if roads["er_ferje"].sum() == 0:
     print("  ADVARSEL: ingen bilferje-lenker – øyer uten bru blir uten forbindelse")
 
@@ -228,9 +234,34 @@ komponenter = list(nx.connected_components(G0))
 store = [c for c in komponenter if len(c) >= MIN_KOMPONENT]
 behold_noder = set().union(*store)
 behold_rid = {d["rid"] for u, v, d in G0.edges(data=True) if u in behold_noder}
+n_for_komp = len(roads)                                
+km_for_komp = roads["lengde_m"].sum() / 1000   
+
+import matplotlib.pyplot as plt
+
+fjernet = roads[~roads["rid"].isin(behold_rid)]
+beholdt = roads[roads["rid"].isin(behold_rid)]
+
+# which municipality the removed links belong to
+print("\n  Fjernede lenker per kommune:")
+print(fjernet["kommunenummer"].value_counts().to_string())
+
+fig, ax = plt.subplots(figsize=(10, 10))
+beholdt.plot(ax=ax, color="lightgrey", linewidth=0.3)
+fjernet.plot(ax=ax, color="red", linewidth=1)
+# the pieces are short, so mark each one with a dot so they are visible
+fjernet.geometry.centroid.plot(ax=ax, color="red", markersize=12)
+ax.set_axis_off()
+ax.set_title("Fjernede småbiter (rødt) og beholdt vegnett (grått)")
+fig.savefig("results/fjernede_biter.png", dpi=200, bbox_inches="tight")
+plt.close(fig)
 roads = roads[roads["rid"].isin(behold_rid)].drop(columns="rid").reset_index(drop=True)
 print(f"\n  Sammenhengende deler: {len(store)} (fjernet {len(komponenter) - len(store)} små biter)")
+km_etter_komp = roads["lengde_m"].sum() / 1000           
+print(f"  Små biter: {n_for_komp - len(roads)} lenker, {km_for_komp - km_etter_komp:.1f} km fjernet "
+      f"({(1 - km_etter_komp / km_for_komp) * 100:.2f} % av lengden)")   
 del G0
+
 
 
 

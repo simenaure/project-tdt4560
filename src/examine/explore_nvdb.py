@@ -3,7 +3,7 @@ from pathlib import Path
 import pandas as pd
 
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path("/Users/simenaure/Desktop/project-tdt4560")
 NVDB_MAPPE = ROOT / "data" / "nvdb"
 
 BILVEG_TYPER = ["bilveg", "kanalveg", "rkj"]

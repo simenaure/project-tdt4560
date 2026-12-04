@@ -36,11 +36,21 @@ MUNICIPALITIES = "data/kommuner/*.gml"
 ROADS = "web/public/data/nve/vegnett.geojson"
 HOSPITALS = "web/public/data/nve/mal.geojson"
 CLINICS = "web/public/data/nve/mal_legevakt.geojson"
-HAZARD = {  # return period in years -> file
-    100: "data/nve/Skred_Faresone100Aar.geojson",
-    1000: "data/nve/Skred_Faresone1000Aar.geojson",
-    5000: "data/nve/Skred_Faresone5000Aar.geojson",
+HAZARD = {
+    100: [
+        "data/nve/Skred_Faresone100Aar.geojson",
+        "data/nve/Skred_Faresone100Aar(nordland_og_finnmark).geojson"
+    ],
+    1000: [
+        "data/nve/Skred_Faresone1000Aar.geojson",
+        "data/nve/Skred_Faresone1000Aar(nordland_og_finnmark).geojson"
+    ],
+    5000: [
+        "data/nve/Skred_Faresone5000Aar.geojson",
+        "data/nve/Skred_Faresone5000Aar(nordland_og_finnmark).geojson"
+    ]
 }
+
 # Homes shown in the network figure. Set to None to leave them out.
 BUILDINGS = "results/troms_analyse.gpkg"
 
@@ -102,7 +112,10 @@ def read_layer(path, kinds, bbox=None):
 
 def load(pattern, kinds, bbox=None):
     """Read one file, or all files that match a pattern, as one layer."""
-    paths = sorted(glob(pattern))
+    if isinstance(pattern, list):
+        paths = sorted(pattern)
+    else:
+        paths = sorted(glob(pattern))
     if not paths:
         raise FileNotFoundError(f"No files match {pattern}. Run the script from "
                                 "the project folder and check the path.")
