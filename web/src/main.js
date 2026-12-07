@@ -71,7 +71,7 @@ document.querySelector("#app").innerHTML = `
       <p class="overtittel" id="overtittel"></p>
       <h1>Road closures affected by landslides</h1>
       <p class="ingress">
-        What happes to the access to the access to hospitals or the OOH service when road segments in NVE landslide hazard zones closes? Chose a landslide hazard zone to see which resedential homes that are affected and which road segments that are most critical. 
+        What happes to the access to the access to hospitals or the OOH service when road stretches in NVE landslide hazard zones closes? Chose a landslide hazard zone to see which resedential homes that are affected and which road stretches that are most critical. 
       </p>
     </header>
 
@@ -86,12 +86,12 @@ document.querySelector("#app").innerHTML = `
     </section>
 
     <section>
-      <h2>When all segments are closed</h2>
+      <h2>When all stretches are closed</h2>
       <div class="tall" id="nokkeltall"></div>
     </section>
 
     <section>
-      <h2>Most critical road segments</h2>
+      <h2>Most critical road stretches</h2>
       <p class="hjelp">Resedential homes affected when the road closes. Click to zoom.</p>
       <ol class="toppliste" id="toppliste"></ol>
     </section>
@@ -101,11 +101,11 @@ document.querySelector("#app").innerHTML = `
       <label><input type="checkbox" data-lag="fare" checked>
         <span class="tegn flate" style="background:${FARGE.fare}"></span>Hazard zone</label>
       <label><input type="checkbox" data-lag="utsatt" checked>
-        <span class="tegn strek skala-strek"></span>Exposed road segments</label>
+        <span class="tegn strek skala-strek"></span>Exposed road stretches</label>
       <label><input type="checkbox" data-lag="boliger" checked>Resedential buildings</label>
       <div class="innrykk">
         <div><span class="tegn" style="background:${FARGE.upavirket}"></span>Not affected</div>
-        <div><span class="tegn" style="background:${FARGE.lengre}"></span>longer travel time</div>
+        <div><span class="tegn" style="background:${FARGE.lengre}"></span>Longer travel time</div>
         <div><span class="tegn" style="background:${FARGE.avskaaret}"></span>Cut off</div>
       </div>
       <label><input type="checkbox" data-lag="mal" checked>
@@ -423,7 +423,7 @@ function visNokkeltall(s) {
   document.querySelector("#nokkeltall").innerHTML = `
     <div class="tallkort">
       <span class="verdi">${tall(s.utsatt_km)} km</span>
-      <span class="etikett">road in a hazard zone (${s.utsatte_lenker} segments)</span>
+      <span class="etikett">road in a hazard zone (${s.utsatte_lenker} stretches)</span>
     </div>
     <div class="tallkort">
       <span class="verdi" style="color:${FARGE.avskaaret}">${s.boliger_avskaaret}</span>
@@ -459,7 +459,7 @@ function visToppliste(veger) {
           <span class="vegnavn">${r.navn}${r.nr ? ` <small>(${r.kat ?? ""}v ${r.nr})</small>` : ""}</span>
           <span class="vegtall">${r.rammet}</span>
         </li>`).join("")
-    : `<li class="tom">No exposed road segments</li>`;
+    : `<li class="tom">No exposed road stretches</li>`;
 
   liste.querySelectorAll("li[data-i]").forEach((li) =>
     li.addEventListener("click", () => zoomTil(topp[Number(li.dataset.i)].features)));
@@ -485,7 +485,7 @@ function leggTilPopups() {
       .setLngLat(e.lngLat)
       .setHTML(`
         <b>${p.adressenavn ?? "Unknown road"}</b>${p.vegnummer ? ` (${p.vegkategori ?? ""}v ${p.vegnummer})` : ""}<br>
-        Resedential househols affected if this road segment closes: <b>${forst(p.rammet_boliger, p.rammet, 0)}</b><br>
+        Resedential househols affected if this road stretch closes: <b>${forst(p.rammet_boliger, p.rammet, 0)}</b><br>
         Of these are: ${forst(p.avskaaret_boliger, p.avskaaret, 0)} compleatly cut off`)
       .addTo(map);
   });

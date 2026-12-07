@@ -46,6 +46,7 @@ print(f"Mål: {MAAL}")
 BUFFER_M = 10                 # segments in a 10 m buffer from a zone are considered as exposed
 TERSKEL_MIN = 0.5             # increase (min) before a building are considered exposed 
 KJOR_ENKELTSTENGNING = True   # scenario B – set False for a fast run 
+TUNNEL_KODER = ["U"]    # medium codes for links under ground – check with value_counts
 
 
 # SCENARIER: name -> list  with files. Each files is either
@@ -181,8 +182,11 @@ def les_faresoner(kilder):
     return fare.cx[xmin:xmax, ymin:ymax]
 
 
-def finn_utsatte(vegnett, fare):
-    veg = vegnett[~vegnett["er_ferje"]][["eid", "geometry"]].copy()
+def finn_utsatte(vegnett, fare, uten_tunnel=True):
+    maske = ~vegnett["er_ferje"]
+    if uten_tunnel:
+        maske &= ~vegnett["medium"].isin(TUNNEL_KODER)
+    veg = vegnett[maske][["eid", "geometry"]].copy()
     veg["geometry"] = veg.buffer(BUFFER_M)
     treff = gpd.sjoin(veg, fare, predicate="intersects")
     return treff.groupby("eid")["faretype"].agg(lambda s: ", ".join(sorted(set(s))))
@@ -204,7 +208,10 @@ for scenario, filer in SCENARIER.items():
     vegnett = vegnett0.copy()
     boliger = boliger0.copy()
 
-    vegnett["faretype"] = vegnett["eid"].map(finn_utsatte(vegnett, fare))
+    med_tunnel = finn_utsatte(vegnett, fare, uten_tunnel=False)
+    utsatt_serie = finn_utsatte(vegnett, fare)
+    print(f"  Lenker i tunnel som ikke regnes som utsatt: {len(med_tunnel) - len(utsatt_serie)}")
+    vegnett["faretype"] = vegnett["eid"].map(utsatt_serie)
     vegnett["utsatt"] = vegnett["faretype"].notna()
     utsatte = vegnett.loc[vegnett["utsatt"], "eid"].tolist()
     km = vegnett.loc[vegnett["utsatt"], "lengde_m"].sum() / 1000

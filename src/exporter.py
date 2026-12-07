@@ -25,7 +25,7 @@ OMRADE = "troms"
 OMRADE_NAVN = "Troms"
 TERSKEL_MIN = 0.5
 
-VEGNETT_KATEGORIER = ["E", "R", "F", "K"]   # private veger (P) og skogsbilveger (S) utelates på nettsiden
+VEGNETT_KATEGORIER = ["E", "R", "F", "K", "P", "S"]   # private veger (P) og skogsbilveger (S) utelates på nettsiden
 
 # mål: id -> (filprefiks fra stengning.py, filsuffiks på nettsiden, tittel)
 MAAL = {

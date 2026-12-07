@@ -60,7 +60,10 @@ PREFIKS = OMRADE if MAAL == "sykehus" else f"{OMRADE}_legevakt"
 
 # Builing numbers can be found running the script examine_fkb 
 
-LEGEVAKT_CSV = DATA / "building" / "maal.csv"
+# Mål: one CSV per target, columns  navn;dekker;bygningsnummer;lat;lon
+MAAL_CSV = {"sykehus": DATA / "building" / "hospital.csv",      # <- set your file names
+            "legevakt": DATA / "building" / "legevakt.csv"}
+CSV = MAAL_CSV[MAAL]
 CRS = 25833               # EUREF89 UTM 33 (Finnmark-data in UTM 35 calculated to UTM 33)
 
 #Residential homes in municipalities in Troms (55 = Troms) 
@@ -74,18 +77,6 @@ FERJE_FART_KMH = 20       # ca. 11 knop
 FERJE_VENTETID_MIN = 15   # average waiting time at the quay (half the departure interval)
 
 BOLIG_TYPER = (111, 159)  
-
-# Hospitals in FKB-Bygning: 711, 712, 713, 714, 719 
-SYKEHUS_TYPER = (711, 712, 713, 714, 719)
-SYKEHUS_KLYNGE_M = 300    # buildings within a buffer of 300 meters are assumed to belong to the same hospital area
-
-
-# Hospitals excluded from the analyze 
-SYKEHUS_EKSKLUDER_BYGG = {
-    11504493:  "Bardu – militært",
-    11524567:  "Målselv – militært",
-    300780949: "Målselv – militært",
-    300858071: "Narvik - ingen akuttmottak",}
 
 
 MIN_KOMPONENT = 20        # road segments smaller than this (nodes) are removed
@@ -297,68 +288,24 @@ boliger = bygg[bygg["bt"].between(*BOLIG_TYPER) & i_omradet].copy()
 print(f"  Boliger i analyseområdet: {len(boliger)}")
 
 
-def lag_sykehus(bygg):
-    """Ett punkt per sykehusområde: sykehusbygninger som ligger nær hverandre slås sammen."""
-    if "bygningsnummer" in bygg:
-        nr = pd.to_numeric(bygg["bygningsnummer"], errors="coerce")
-    else:
-        print("  ADVARSEL: FKB mangler kolonnen 'bygningsnummer' – ekstra/ekskluderte bygg ignoreres")
-        nr = pd.Series(np.nan, index=bygg.index)
-
-    typer = list(SYKEHUS_TYPER) 
-    
-    ekskl = nr.isin(list(SYKEHUS_EKSKLUDER_BYGG))
-    syk = bygg[(bygg["bt"].isin(typer)) & ~ekskl].copy()
-
-    # Vis hva som ble lagt til / tatt bort, så du kan kontrollere bygningsnumrene
-    for tittel, liste, maske in [
-                                 ("Tatt bort", SYKEHUS_EKSKLUDER_BYGG, ekskl)]:
-        if not liste:
-            continue
-        funnet = bygg[maske]
-        ll = funnet.to_crs(4326).geometry
-        print(f"  {tittel}:")
-        for i, rad in funnet.iterrows():
-            bnr = int(nr[i])
-            print(f"    {bnr:>10}  type {int(rad['bt'])}  {rad.get('bygningsstatus', '')}  "
-                  f"({ll[i].x:.5f}, {ll[i].y:.5f})  {liste.get(bnr, '')}")
-        mangler = set(liste) - set(nr[maske].astype(int))
-        for bnr in sorted(mangler):
-            print(f"    {bnr:>10}  FINNES IKKE i FKB – sjekk nummeret")
-    if syk.empty:
-        sys.exit("Fant ingen sykehusbygninger i FKB – sjekk SYKEHUS_TYPER")
-    flater = shapely.union_all(syk.geometry.buffer(SYKEHUS_KLYNGE_M).values)
-    klynger = gpd.GeoDataFrame(geometry=list(shapely.get_parts(flater)), crs=CRS)
-    j = gpd.sjoin(syk[["geometry", "bt", "kommune"]], klynger, predicate="within", how="left")
-    j["x"], j["y"] = j.geometry.x, j.geometry.y
-    m = (j.groupby("index_right")
-          .agg(n_bygg=("bt", "size"), bt=("bt", "min"), kommune=("kommune", "first"),
-               x=("x", "mean"), y=("y", "mean"))
-          .reset_index(drop=True))
-    m = gpd.GeoDataFrame(m, geometry=gpd.points_from_xy(m["x"], m["y"]), crs=CRS)
-    m["navn"] = "sykehus_" + m.index.astype(str)
-    return m
-
-
-def lag_legevakt_fra_csv(bygg):
-    """Legevakter fra den håndlagde CSV-fila, med posisjon fra FKB-bygg (eller lat/lon)."""
-    df = pd.read_csv(LEGEVAKT_CSV, sep=";", dtype=str, encoding="utf-8-sig").fillna("")
+def lag_mal_fra_csv(bygg):
+    """Sykehus eller legevakter fra en håndlaget CSV: posisjon fra lat/lon
+    (eller fra FKB-bygget hvis bygningsnummer er oppgitt)."""
+    df = pd.read_csv(CSV, sep=";", dtype=str, encoding="utf-8-sig").fillna("")
     df.columns = [c.strip().lower() for c in df.columns]
     if "navn" not in df:
-        sys.exit(f"{LEGEVAKT_CSV.name} mangler kolonnen 'navn'. Kolonner i fila: {list(df.columns)}")
+        sys.exit(f"{CSV.name} mangler kolonnen 'navn'. Kolonner i fila: {list(df.columns)}")
     for kol in ("dekker", "bygningsnummer", "lat", "lon"):
         if kol not in df:
             df[kol] = ""
-    if "type" in df:
-        df = df[df["type"].str.strip().str.lower() == "legevakt"]
     df = df.reset_index(drop=True)
     if df.empty:
-        sys.exit(f"Ingen legevakter i {LEGEVAKT_CSV.name}")
+        sys.exit(f"Ingen rader i {CSV.name}")
 
     nr = pd.to_numeric(bygg["bygningsnummer"], errors="coerce") if "bygningsnummer" in bygg else None
     rader, feil = [], []
     for _, r in df.iterrows():
-        pkt, bt, kommune, kilde = None, np.nan, None, ""
+        pkt, bt, kilde = None, np.nan, ""
         if r["bygningsnummer"].strip():
             try:
                 bnr = int(float(r["bygningsnummer"].replace(" ", "")))
@@ -369,7 +316,7 @@ def lag_legevakt_fra_csv(bygg):
             if b.empty:
                 feil.append(f"{r['navn']}: bygningsnummer {bnr} FINNES IKKE i FKB")
                 continue
-            pkt, bt, kommune, kilde = b.geometry.iloc[0], b["bt"].iloc[0], b["kommune"].iloc[0], f"FKB {bnr}"
+            pkt, bt, kilde = b.geometry.iloc[0], b["bt"].iloc[0], f"FKB {bnr}"
         elif r["lat"].strip() and r["lon"].strip():
             pkt = gpd.GeoSeries(gpd.points_from_xy([float(r["lon"].replace(",", "."))],
                                                    [float(r["lat"].replace(",", "."))]),
@@ -379,7 +326,7 @@ def lag_legevakt_fra_csv(bygg):
             feil.append(f"{r['navn']}: hverken bygningsnummer eller lat/lon")
             continue
         rader.append({"navn": r["navn"].strip(), "dekker": r["dekker"].strip(), "bt": bt,
-                      "kommune": kommune, "kilde": kilde, "n_bygg": 1, "geometry": pkt})
+                      "kilde": kilde, "n_bygg": 1, "geometry": pkt})
     if feil:
         print("  Disse målene ble hoppet over:")
         for f in feil:
@@ -387,22 +334,17 @@ def lag_legevakt_fra_csv(bygg):
     if not rader:
         sys.exit("Ingen mål med gyldig posisjon – se meldingene over")
     m = gpd.GeoDataFrame(rader, crs=CRS)
+    m["kommune"] = sett_kommune(m)          # municipality from the municipality borders
     m["x"], m["y"] = m.geometry.x, m.geometry.y
     return m
 
 
-if MAAL == "sykehus":
-    mal = lag_sykehus(bygg)                # mål i HELE området, også nabokommuner
-    print(f"  Sykehusområder: {len(mal)}  (fra {int(mal['n_bygg'].sum())} bygninger)")
-    print(mal[["navn", "kommune", "bt", "n_bygg", "x", "y"]].round(0).to_string(index=False))
-else:
-    if not LEGEVAKT_CSV.exists():
-        sys.exit(f"Fant ikke legevaktlisten {LEGEVAKT_CSV} – lag den med kolonnene navn;dekker;bygningsnummer;lat;lon")
-    print(f"  Legevakter fra {LEGEVAKT_CSV.relative_to(ROOT)}")
-    mal = lag_legevakt_fra_csv(bygg)
-    print(f"  Legevakter: {len(mal)}")
-    print(mal[["navn", "dekker", "kommune", "bt", "kilde", "x", "y"]].round({"x": 0, "y": 0}).to_string(index=False))
-
+if not CSV.exists():
+    sys.exit(f"Fant ikke {CSV} – lag den med kolonnene navn;dekker;bygningsnummer;lat;lon")
+print(f"  {MAAL.capitalize()} fra {CSV.relative_to(ROOT)}")
+mal = lag_mal_fra_csv(bygg)
+print(f"  Antall mål: {len(mal)}")
+print(mal[["navn", "dekker", "kommune", "kilde", "x", "y"]].round({"x": 0, "y": 0}).to_string(index=False))
 
 
 # 3. CONNECTING BUILDINGS TO ROAD NETWORK 
