@@ -1,7 +1,3 @@
-"""
-Vis hva som ligger i NVE-filene i data/nve/: lag, geometritype, antall objekter,
-kolonner, og verdiene i kolonner som skiller mellom gjentaksintervall/faretyper.
-"""
 
 from pathlib import Path
 

@@ -2,7 +2,7 @@
 Step 2: Close road segments in hazard zones and compare travel time 
 
   Scenario A: all segments are closed
-  Scenario B: one segment at the time  -> ranking of weak points
+  Scenario B: one segment at the time  
 
 Ferry routs are never closed 
 Houses that don't have a road connection to hospitals or legevakt today are kept out of the analyze
@@ -43,29 +43,20 @@ if MAAL not in ("sykehus", "legevakt"):
 PREFIKS = OMRADE if MAAL == "sykehus" else f"{OMRADE}_legevakt"   # must match bygg_nettverk.py
 print(f"Mål: {MAAL}")
 
-BUFFER_M = 10                 # segments in a 10 m buffer from a zone are considered as exposed
+BUFFER_M = 5                 # segments in a 5 m buffer from a zone are considered as exposed
 TERSKEL_MIN = 0.5             # increase (min) before a building are considered exposed 
-KJOR_ENKELTSTENGNING = True   # scenario B – set False for a fast run 
-TUNNEL_KODER = ["U"]    # medium codes for links under ground – check with value_counts
+KJOR_ENKELTSTENGNING = True   # scenario B 
+TUNNEL_KODER = ["U"]    # don't count tunnels since they are underground 
 
-
-# SCENARIER: name -> list  with files. Each files is either
-#   - a filename in data/nve/ (the first polygon layer in the file is used), or
-#   - a dictionary that selects a layer and filters for the relevant zones:
-#       {"fil": "Skredfaresoner.gml",
-#        "lag": "SkredFaresone",                              # optional
-#        "filter": {"skredStatistikkSannsynlighet": "100"},   # optional
-#        "navn": "skred_faresone_100"}                        # optional
-# Run src/explore_nve.py to see layers and features for nve data 
 
 
 SCENARIER = {
-    "skred_100":  ["Skred_Faresone100Aar.geojson",
-                   "Skred_Faresone100Aar(nordland_og_finnmark).geojson"],
-    "skred_1000": ["Skred_Faresone1000Aar.geojson",
-                   "Skred_Faresone1000Aar(nordland_og_finnmark).geojson"],
-    "skred_5000": ["Skred_Faresone5000Aar.geojson",
-                   "Skred_Faresone5000Aar(nordland_og_finnmark).geojson"],
+    "skred_100":  ["Skred_Faresone100Aar.geojson",                              #troms
+                   "Skred_Faresone100Aar(nordland_og_finnmark).geojson"],       #neigboring municipalaties
+    "skred_1000": ["Skred_Faresone1000Aar.geojson",                             #troms
+                   "Skred_Faresone1000Aar(nordland_og_finnmark).geojson"],      #neigboring municipalaties
+    "skred_5000": ["Skred_Faresone5000Aar.geojson",                             #troms
+                   "Skred_Faresone5000Aar(nordland_og_finnmark).geojson"],      #neigboring municipalaties
 }
 
 
@@ -123,8 +114,9 @@ print(f"Boliger: {len(boliger0)}, av dem {(~har_forbindelse).sum()} uten forbind
       f"(holdes utenfor tallene)")
 
 
-def er_stram(u, v, k):
-    """Ligger kanten på en korteste vei? Hvis ikke kan stengning ikke endre noen reisetid."""
+def er_korteste_vei(u, v, k):
+    """Ligger lenken på en korteste vei til nærmeste mål? Hvis ikke, kan en stengning
+    av den ikke endre noen reisetid, og den kan hoppes over."""
     if u not in basis_dist or v not in basis_dist:
         return False
     w = G.edges[u, v, k]["tid_min"]
@@ -134,8 +126,7 @@ def er_stram(u, v, k):
 
 def forste_flatelag(fil):
     """Første lag med flater. GeoJSON og enkelte GML-filer oppgir ofte geometritypen som
-    'Unknown' (blandet Polygon/MultiPolygon) – da brukes laget likevel, og les_kilde
-    beholder bare flatene."""
+    'Unknown' (blandet Polygon/MultiPolygon)"""
     lagliste = list(pyogrio.list_layers(fil))
     for lag, gtype in lagliste:
         t = str(gtype).lower()
@@ -248,7 +239,7 @@ for scenario, filer in SCENARIER.items():
         start = time.time()
         for i, e in enumerate(utsatte, 1):
             u, v, k = eid_til_kant[e]
-            if not er_stram(u, v, k):
+            if not er_korteste_vei(u, v, k):
                 rader.append({"eid": e, "rammet": 0, "avskaaret": 0, "sum_okning_min": 0.0})
                 hoppet += 1
                 continue

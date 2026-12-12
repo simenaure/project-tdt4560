@@ -12,11 +12,9 @@ Mappestruktur (alle filer i en mappe leses og slås sammen):
   data/kommuner/    kommunegrenser fra Kartverket (.gml) 
 
 Mål (velges på kommandolinja):
-  python3 src/bygg_nettverk.py sykehus     (standard) -> results/troms_analyse.gpkg
-      Sykehus finnes automatisk i FKB-Bygning (bygningstype 711-719)
-  python3 src/bygg_nettverk.py legevakt               -> results/troms_legevakt_analyse.gpkg
-      Legevaktene leses fra en håndlaget CSV (se LEGEVAKT_CSV), fordi FKB ikke har egen
-      bygningstype for legevakt.
+  python3 src/bygg_nettverk.py sykehus      -> results/troms_analyse.gpkg
+  python3 src/bygg_nettverk.py legevakt     -> results/troms_legevakt_analyse.gpkg
+
 
 Lager: results/<PREFIKS>_analyse.gpkg  (lag: vegnett, boliger, mal)
 """
@@ -256,7 +254,7 @@ del G0
 
 
 
-# 2. FKB, HOSPITALS and LEGEVAKT
+# 2. FKB, SYKEHUS and LEGEVAKT
 
 fkb_filer = finn_filer(FKB_MAPPE)
 print(f"\n=== 2. FKB-bygninger ({len(fkb_filer)} filer) og mål: {MAAL} ===")
@@ -332,7 +330,7 @@ def lag_mal_fra_csv(bygg):
         for f in feil:
             print("    " + f)
     if not rader:
-        sys.exit("Ingen mål med gyldig posisjon – se meldingene over")
+        sys.exit("Ingen mål med gyldig posisjon, se meldingene over")
     m = gpd.GeoDataFrame(rader, crs=CRS)
     m["kommune"] = sett_kommune(m)          # municipality from the municipality borders
     m["x"], m["y"] = m.geometry.x, m.geometry.y
@@ -340,7 +338,7 @@ def lag_mal_fra_csv(bygg):
 
 
 if not CSV.exists():
-    sys.exit(f"Fant ikke {CSV} – lag den med kolonnene navn;dekker;bygningsnummer;lat;lon")
+    sys.exit(f"Fant ikke {CSV}, lag den med kolonnene navn;dekker;bygningsnummer;lat;lon")
 print(f"  {MAAL.capitalize()} fra {CSV.relative_to(ROOT)}")
 mal = lag_mal_fra_csv(bygg)
 print(f"  Antall mål: {len(mal)}")
@@ -432,18 +430,18 @@ print(f"  Avstand bolig–veg: median {boliger['avstand_veg_m'].median():.0f} m,
       f"{(boliger['avstand_veg_m'] > 500).sum()} boliger over 500 m")
 print(f"  Avstand {MAAL}–veg (m): {mal['avstand_veg_m'].round(0).tolist()}")
 
-# --- Reisetid per lenke (lengden er endret der lenkene er delt) ------------
+# Travel time
 roads["lengde_m"] = roads.length
 roads["tid_min"] = roads["lengde_m"] / (roads["fart"] / 3.6) / 60
 roads.loc[roads["er_ferje"], "tid_min"] += FERJE_VENTETID_MIN
 
-# --- Endelig graf ----------------------------------------------------------
+# Results graph
 G = momepy.gdf_to_nx(roads, approach="primal", length="lengde_m")
 mangler_node = [n for n in set(boliger["node"]) | set(mal["node"]) if n not in G]
 print(f"  Graf: {G.number_of_nodes()} noder, {G.number_of_edges()} kanter"
       + (f"  (ADVARSEL: {len(mangler_node)} punkter fikk ingen node)" if mangler_node else ""))
 
-# --- Sammenhengende deler: hvor ligger boligene og sykehusene? -------------
+# Connected parts
 komp = {n: i for i, c in enumerate(nx.connected_components(G)) for n in c}
 boliger["komp"] = boliger["node"].map(komp)
 mal["komp"] = mal["node"].map(komp)

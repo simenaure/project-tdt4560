@@ -19,7 +19,7 @@ print(len(filer), "filer i", NVDB_MAPPE)
 alle_per, ender = [], []
 
 for f in filer:
-    # --- 1. Lag og grunninfo ---
+    #  1. Lag og grunninfo 
     try:
         lag = [r[0] for r in pyogrio.list_layers(f)]
     except Exception as e:
@@ -35,7 +35,7 @@ for f in filer:
     print(f"  Veglenke: {info['geometry_type']}, {info['features']} objekter, "
           f"andel med z: {g.geometry.has_z.mean():.2f}")
 
-    # --- 2. Alle punkter med alle flagg, én gang ---
+    #  2. Alle punkter med alle flagg, én gang 
     er_modell = ((g["typeVeg"].isin(BILVEG_TYPER) & g["detaljnivå"].isin(DETALJNIVA))
                  | g["typeVeg"].isin(FERJE_TYPER))
     c, idx = shapely.get_coordinates(g.geometry.values, include_z=True, return_index=True)
@@ -45,7 +45,7 @@ for f in filer:
     d["null"] = d["z"] == 0
     d["ugyldig"] = d["z"] < UGYLDIG_Z
 
-    # --- 3. Per lenke ---
+    # 3. Per lenke 
     per = d.groupby("i").agg(modell=("modell", "first"), punkter=("z", "size"),
                              nan=("nan", "any"), alle_null=("null", "all"),
                              n_ugyldig=("ugyldig", "sum"),
@@ -60,7 +60,7 @@ for f in filer:
           f"lenker med noen: {int(per['noen_ugyldig'].sum())} | "
           f"helt uten: {int(per['alle_ugyldig'].sum())} | {zspenn}")
 
-    # --- 4. Endepunkter for modellenker ---
+    # 4. Endepunkter for modellenker 
     dm = d[d["modell"]]
     ender.append(pd.concat([dm.drop_duplicates("i", keep="first"),
                             dm.drop_duplicates("i", keep="last")]))
@@ -82,7 +82,7 @@ per = pd.concat(alle_per, ignore_index=True)
 rapport(per, "Alle lenker")
 rapport(per[per["modell"]], "Lenker modellen bruker")
 
-# --- 5. Høydeavvik i felles endepunkter ---
+# 5. Høydeavvik i felles endepunkter
 e = pd.concat(ender)
 e = e[e["z"] > UGYLDIG_Z].round({"x": 1, "y": 1})
 s = e.groupby(["x", "y"])["z"].agg(["min", "max", "size"])

@@ -1,18 +1,12 @@
 """
 Step 3: Export the results to the webpage (web/public/data/nve/).
 
-Reads the results from steng.py and makes GeoJson files in lon/lat (EPSG:4326) which the Mapbox map can read 
+Reads the results from steng.py and makes GeoJson files in lon/lat (EPSG:4326), this is used in the Mapbox implementation
 
-To make sure the webpage loads fast:
-
-  - the geometry are simplefied and rounded to nearest ~1 m
-
-Run:  python3 src/exsporter.py
 """
 
 import json
 from pathlib import Path
-
 import geopandas as gpd
 import pandas as pd
 import pyogrio
@@ -25,15 +19,15 @@ OMRADE = "troms"
 OMRADE_NAVN = "Troms"
 TERSKEL_MIN = 0.5
 
-VEGNETT_KATEGORIER = ["E", "R", "F", "K", "P", "S"]   # private veger (P) og skogsbilveger (S) utelates på nettsiden
+VEGNETT_KATEGORIER = ["E", "R", "F", "K", "P", "S"] #road categories
 
-# mål: id -> (filprefiks fra stengning.py, filsuffiks på nettsiden, tittel)
+# destinations sykehus and legevakt
 MAAL = {
     "sykehus":  (OMRADE,               "",          "Sykehus"),
     "legevakt": (f"{OMRADE}_legevakt", "_legevakt", "Legevakt"),
 }
 
-# scenarionavn i stengning.py -> tittel på nettsiden
+# scenarionames i close.py
 SCENARIER = {
     "skred_100":  "1/100 år",
     "skred_1000": "1/1000 år",
@@ -46,7 +40,7 @@ def som_bool(s):
 
 
 def lagre(gdf, navn, forenkle_m=0):
-    """Forenkle (i meter), gjør om til WGS84, rund av til ~1 m og lagre som GeoJSON."""
+    """Simplification transformation to WGS84 and rounding to nearest 1m"""
     g = gdf.copy()
     if forenkle_m:
         g["geometry"] = g.simplify(forenkle_m)
@@ -89,7 +83,7 @@ for maal, (prefiks, sfx, maal_tittel) in MAAL.items():
         fare = gpd.read_file(gpkg, layer="fare")
         vegnett["er_ferje"] = som_bool(vegnett["er_ferje"]) if "er_ferje" in vegnett else False
 
-        # --- Felles lag (likt for alle scenarier og mål), lagres én gang -------
+        # Common layer
         if not vegnett_lagret:
             bakgrunn = vegnett[vegnett["vegkategori"].isin(VEGNETT_KATEGORIER) | vegnett["er_ferje"]]
             lagre(bakgrunn[["vegkategori", "er_ferje", "geometry"]], "vegnett", forenkle_m=10)
@@ -97,13 +91,13 @@ for maal, (prefiks, sfx, maal_tittel) in MAAL.items():
             oppsummering["bbox"] = [[round(x0, 4), round(y0, 4)], [round(x1, 4), round(y1, 4)]]
             vegnett_lagret = True
 
-        # --- Målpunkter (én gang per mål) ----------------------------------------
+        #Destinations (once per destination)
         if not mal_lagret:
             kol_mal = [c for c in ["navn", "dekker"] if c in mal]
             lagre(mal[kol_mal + ["geometry"]], f"mal{sfx}")
             mal_lagret = True
 
-        # --- Utsatte veglenker ---------------------------------------------------
+        # Exposed stretches 
         vegnett["utsatt"] = som_bool(vegnett["utsatt"])
         utsatt = vegnett[vegnett["utsatt"]].copy()
         if "vegnummer" in utsatt:
@@ -115,7 +109,7 @@ for maal, (prefiks, sfx, maal_tittel) in MAAL.items():
         if "rammet" in utsatt and len(utsatt):
             oppsummering["maks_rammet"] = max(oppsummering["maks_rammet"], int(utsatt["rammet"].max()))
 
-        # --- Boliger (bare de som har forbindelse i dag) ---------------------------
+        # Households (count only those who have road connection)
         boliger = boliger[boliger["tid_base"].notna()].copy()
         boliger["avskaaret"] = som_bool(boliger["avskaaret"])
         lengre = (boliger["okning_min"] > TERSKEL_MIN) & ~boliger["avskaaret"]
@@ -125,7 +119,7 @@ for maal, (prefiks, sfx, maal_tittel) in MAAL.items():
         lagre(boliger[["status", "tid_base", "tid_stengt", "okning_min", "geometry"]],
               f"boliger_{scenario}{sfx}")
 
-        # --- Faresoner: samme for begge mål, lagres én gang per scenario -----------
+        #  Hazard zones 
         if scenario not in fare_lagret:
             xmin, ymin, xmax, ymax = vegnett.total_bounds
             lagre(fare.cx[xmin:xmax, ymin:ymax][["geometry"]], f"fare_{scenario}", forenkle_m=5)
@@ -153,7 +147,6 @@ for maal, (prefiks, sfx, maal_tittel) in MAAL.items():
             "scenarier": scenarier_ut,
         }
 
-# Bakoverkompatibelt: toppnivå-"scenarier" er sykehus (som før), ellers første mål som finnes
 standard = oppsummering["maal"].get("sykehus") or next(iter(oppsummering["maal"].values()), None)
 if standard:
     oppsummering["scenarier"] = standard["scenarier"]

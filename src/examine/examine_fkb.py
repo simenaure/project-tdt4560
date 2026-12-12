@@ -1,11 +1,3 @@
-"""
-1) Teller alle bygninger i FKB-filene (per fil og totalt), pluss boliger (111-199) og helsebygg (700-799).
-2) Lister helsebygg per fil og type, og alle sykehus og klinikker (71x og 73x) med posisjon.
-Lagrer results/bygg_antall.csv og results/helsebygg.gpkg.
-
-Kjør:  python3 src/tell_bygg.py            (alle filer i data/fkb)
-       python3 src/tell_bygg.py 5540       (bare filer med 5540 i navnet)
-"""
 
 import sys
 from pathlib import Path
@@ -84,7 +76,7 @@ print((b["bt"] // 100).dropna().astype(int).value_counts().sort_index().rename("
 UT_TALL.parent.mkdir(exist_ok=True)
 per_fil.to_csv(UT_TALL)
 
-# ---------- 2. Helsebygg ----------
+#  2. Helsebygg
 if not helse:
     print("\nFant ingen helsebygg (700-799) i disse filene")
     sys.exit()
